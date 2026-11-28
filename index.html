@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>
-(function(){var BUILD=49;if(location.protocol!=='https:')return;function go(){fetch('https://raw.githubusercontent.com/enoshc/kesef/main/version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){var b=j&&+j.build;if(!(b>BUILD))return;var key='kesef-up-'+b;var n=+(sessionStorage.getItem(key)||0);if(n>=2)return;sessionStorage.setItem(key,String(n+1));var done=function(){var u=new URL(location.href);u.searchParams.set('b',b);location.replace(u.pathname+u.search+u.hash)};if(!window.caches){done();return}caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))}).then(done,done)}).catch(function(){})}go();document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')go()})}());
+(function(){var BUILD=50;if(location.protocol!=='https:')return;function go(){fetch('https://raw.githubusercontent.com/enoshc/kesef/main/version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){var b=j&&+j.build;if(!(b>BUILD))return;var key='kesef-up-'+b;var n=+(sessionStorage.getItem(key)||0);if(n>=2)return;sessionStorage.setItem(key,String(n+1));var done=function(){var u=new URL(location.href);u.searchParams.set('b',b);location.replace(u.pathname+u.search+u.hash)};if(!window.caches){done();return}caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))}).then(done,done)}).catch(function(){})}go();document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')go()})}());
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>הכסף שלי</title>
@@ -385,10 +385,10 @@
       <details class="card ssec" id="s-bank"><summary><span><b>כרטיס אשראי</b><small>יום החיוב והתראה לפני מינוס</small></span></summary>
         <div class="ssb" id="setBank"></div>
       </details>
-      <details class="card ssec" id="s-ib" open><summary><span><b>אינטראקטיב</b><small>שווי התיק, מתעדכן כל בוקר</small></span></summary>
+      <details class="card ssec" id="s-ib"><summary><span><b>תיק השקעות: אינטראקטיב</b><small>לא חובה · למי שיש חשבון שם</small></span></summary>
         <div class="ssb" id="setIb"></div>
       </details>
-      <details class="card ssec" id="s-bn" open><summary><span><b>בינאנס</b><small>שווי החשבון, מתעדכן כל בוקר</small></span></summary>
+      <details class="card ssec" id="s-bn"><summary><span><b>תיק השקעות: בינאנס</b><small>לא חובה · למי שיש חשבון שם</small></span></summary>
         <div class="ssb" id="setBn"></div>
       </details>
       <details class="card ssec" id="s-push"><summary><span><b>התראות בטלפון</b><small>מה להודיע ומתי</small></span></summary><div class="ssb" data-sdyn="push"></div></details>
@@ -568,6 +568,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"><span id="tmsg"></span><button id="tundo">בטל</button></div>
 
-<script src="app.js?v=45"></script>
+<script src="app.js?v=46"></script>
 </body>
 </html>
