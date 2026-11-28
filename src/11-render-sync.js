@@ -33,7 +33,7 @@ ${partnerCard()}`}
 <p class="err" id="joinErr"></p>
 <button class="btn solid" data-act="join">הצטרף</button></div>
 <div class="card"><h2>חיבור גיליון חדש</h2>
-<p class="hint">לוחצים פעם אחת. גוגל מבקשת אישור, והאפליקציה יוצרת את הגיליון ומחברת אותו. אם גוגל כותבת שהאפליקציה לא אומתה: מתקדם, ואז אישור.</p>
+<p class="hint">לוחצים פעם אחת. אם גוגל כותבת שהאפליקציה לא אומתה, לוחצים מתקדם ואז אישור. הגיליון נוצר לבד, ובשימוש היומי אין עוד אישורי גוגל.</p>
 <button class="btn solid" data-act="g-connect" id="gConnect">אישור גוגל ויצירת הגיליון</button>
 <p class="err" id="gErr"></p>
 <details class="fold"><summary>הגדרות מתקדמות</summary>

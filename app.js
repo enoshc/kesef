@@ -373,8 +373,8 @@ const GCONNECT={
   tokOk(t){return typeof t==='string'&&t.length>20&&/^[\x21-\x7E]+$/.test(t)},
   async apiOnce(tok,url,body,method){const u=url+(url.includes('?')?'&':'?')+'t='+Date.now();const opt={method:method||'POST',cache:'no-store',referrerPolicy:'no-referrer',mode:'cors',credentials:'omit',headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined};let r;try{r=await fetch(u,opt)}catch(err){try{r=await this.xhr(u,opt)}catch(err2){const e=new Error(/script\.googleapis\.com/.test(url)?'scriptnet':/sheets\.googleapis/.test(url)?'sheetsnet':'net');e.cause=err2||err;throw e}}const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch{}if(!r.ok){const e=new Error((j&&j.error&&(j.error.message||j.error.status))||t.slice(0,180)||('http '+r.status));e.status=r.status;throw e}return j},
   xhr(url,opt){return new Promise((resolve,reject)=>{const x=new XMLHttpRequest();x.open(opt.method,url);x.setRequestHeader('Authorization',opt.headers.Authorization);x.setRequestHeader('Content-Type',opt.headers['Content-Type']);x.onload=()=>resolve({ok:x.status>=200&&x.status<300,status:x.status,text:()=>Promise.resolve(x.responseText)});x.onerror=()=>reject(new Error(x.statusText||'Load failed'));x.send(opt.body||null)})},
-  async finish(url){try{await connectNew(url);sessionStorage.removeItem('kesef-gexec');sessionStorage.removeItem('kesef-gssid');sessionStorage.removeItem('kesef-gtok');return}catch(e){const m=String(e&&e.message||e);if(m!=='notjson'&&m!=='server'&&!/Load failed|Failed to fetch|NetworkError/i.test(m))throw e;sessionStorage.setItem('kesef-gexec',url);const er=$('#gErr');if(er)er.innerHTML='הגיליון נוצר. נשאר אישור אחד: לוחצים, מאשרים, וחוזרים. <a class="btn solid sm" href="'+esc(url)+'">אישור בגוגל</a>';const err=new Error('allow');err.shown=true;throw err}},
-  explain(e){const m=String(e&&e.message||e);if(m==='noclient')return 'חסר מפתח חיבור לגוגל. מדביקים אותו פעם אחת תחת «הגדרות מתקדמות».';if(m==='popup_closed'||m==='access_denied')return 'האישור בוטל.';if(m==='popup_failed_to_open')return 'האייפון חסם את החלון. מעבירים לעמוד של גוגל.';if(m==='lib'||m==='net'||m==='sheetsnet'||m==='scriptnet'||/Load failed|Failed to fetch|NetworkError/i.test(m)){try{sessionStorage.removeItem('kesef-gtok')}catch{}return 'האישור הישן נמחק. לוחצים שוב, וגוגל תיפתח מחדש.'}if(e.status===401||/invalid authentication|unauthenticated|Invalid Credentials/i.test(m))return 'האישור מגוגל לא התקבל. לוחצים שוב על הכפתור.';if(/insufficient/i.test(m))return 'חסרות הרשאות. לוחצים שוב ומאשרים את כל מה שגוגל מציגה.';if(m==='allow')return '';if(m==='noexec')return 'הגיליון נוצר, אבל גוגל לא החזירה כתובת חיבור.';if(m==='url')return 'כתובת החיבור לא תקינה. לוחצים שוב על הכפתור.';return 'לא הצלחתי לסיים: '+m.slice(0,180)},
+  async finish(url){try{await connectNew(url);['kesef-gexec','kesef-gssid','kesef-gpid','kesef-gtok','kesef-gsent'].forEach(k=>sessionStorage.removeItem(k));return}catch(e){const m=String(e&&e.message||e);if(m!=='notjson'&&m!=='server'&&!/Load failed|Failed to fetch|NetworkError/i.test(m))throw e;sessionStorage.setItem('kesef-gexec',url);if(!sessionStorage.getItem('kesef-gsent')){sessionStorage.setItem('kesef-gsent','1');location.assign(url);const err=new Error('allow');err.shown=true;throw err}const er=$('#gErr');if(er)er.innerHTML='הגיליון מוכן. נשאר אישור אחד של גוגל. <a class="btn solid sm" href="'+esc(url)+'">אישור בגוגל</a>';const err=new Error('allow');err.shown=true;throw err}},
+  explain(e){const m=String(e&&e.message||e);if(m==='noclient')return 'חסר מפתח חיבור לגוגל. מדביקים אותו פעם אחת תחת «הגדרות מתקדמות».';if(m==='popup_closed'||m==='access_denied')return 'האישור בוטל.';if(m==='popup_failed_to_open')return 'האייפון חסם את החלון. מעבירים לעמוד של גוגל.';if(m==='lib'||m==='net'||m==='sheetsnet'||m==='scriptnet'||/Load failed|Failed to fetch|NetworkError/i.test(m))return 'גוגל לא ענתה. האישור שמור, לוחצים שוב.';if(e.status===401||/invalid authentication|unauthenticated|Invalid Credentials/i.test(m)){try{sessionStorage.removeItem('kesef-gtok')}catch{}return 'האישור פג. לוחצים שוב, וגוגל תיפתח.'}if(/insufficient/i.test(m))return 'חסרות הרשאות. לוחצים שוב ומאשרים את כל מה שגוגל מציגה.';if(m==='allow')return '';if(m==='noexec')return 'הגיליון נוצר, אבל גוגל לא החזירה כתובת חיבור.';if(m==='url')return 'כתובת החיבור לא תקינה. לוחצים שוב על הכפתור.';return 'לא הצלחתי לסיים: '+m.slice(0,180)},
   async continueWith(tok,btn){const er=$('#gErr');if(er)er.textContent='';if(btn){btn.disabled=true;btn.textContent='יוצר את הגיליון…'}
     try{
       const pend=sessionStorage.getItem('kesef-gexec');
@@ -382,12 +382,13 @@ const GCONNECT={
       let sid=sessionStorage.getItem('kesef-gssid');
       if(!sid){const ss=await this.api(tok,'https://sheets.googleapis.com/v4/spreadsheets',{properties:{title:'הכסף שלי',timeZone:'Asia/Jerusalem'}});sid=ss.spreadsheetId;sessionStorage.setItem('kesef-gssid',sid)}
       if(btn)btn.textContent='מתקין את החיבור…';
-      const proj=await this.api(tok,'https://script.googleapis.com/v1/projects',{title:'הכסף שלי',parentId:sid});
+      let pid=sessionStorage.getItem('kesef-gpid');
+      if(!pid){const proj=await this.api(tok,'https://script.googleapis.com/v1/projects',{title:'הכסף שלי',parentId:sid});pid=proj.scriptId;sessionStorage.setItem('kesef-gpid',pid)}
       const code=await (await fetch('apps-script.gs',{cache:'no-store'})).text();
       const manifest={timeZone:'Asia/Jerusalem',exceptionLogging:'STACKDRIVER',runtimeVersion:'V8',oauthScopes:['https://www.googleapis.com/auth/spreadsheets.currentonly','https://www.googleapis.com/auth/drive','https://www.googleapis.com/auth/script.scriptapp','https://www.googleapis.com/auth/script.external_request','https://www.googleapis.com/auth/script.send_mail','https://www.googleapis.com/auth/userinfo.email'],webapp:{executeAs:'USER_DEPLOYING',access:'ANYONE_ANONYMOUS'}};
-      await this.api(tok,'https://script.googleapis.com/v1/projects/'+proj.scriptId+'/content',{files:[{name:'appsscript',type:'JSON',source:JSON.stringify(manifest)},{name:'Code',type:'SERVER_JS',source:code}]},'PUT');
-      const ver=await this.api(tok,'https://script.googleapis.com/v1/projects/'+proj.scriptId+'/versions',{description:'kesef'});
-      const dep=await this.api(tok,'https://script.googleapis.com/v1/projects/'+proj.scriptId+'/deployments',{versionNumber:ver.versionNumber,manifestFileName:'appsscript',description:'הכסף שלי'});
+      await this.api(tok,'https://script.googleapis.com/v1/projects/'+pid+'/content',{files:[{name:'appsscript',type:'JSON',source:JSON.stringify(manifest)},{name:'Code',type:'SERVER_JS',source:code}]},'PUT');
+      const ver=await this.api(tok,'https://script.googleapis.com/v1/projects/'+pid+'/versions',{description:'kesef'});
+      const dep=await this.api(tok,'https://script.googleapis.com/v1/projects/'+pid+'/deployments',{versionNumber:ver.versionNumber,manifestFileName:'appsscript',description:'הכסף שלי'});
       const url=(dep.entryPoints||[]).map(p=>p.webApp&&p.webApp.url).find(Boolean);if(!url)throw new Error('noexec');
       if(btn)btn.textContent='נשאר לאשר לגוגל…';await this.finish(url);
       toast('הגיליון נוצר ומחובר');location.hash='#sync';renderSync();
@@ -752,7 +753,7 @@ ${partnerCard()}`}
 <p class="err" id="joinErr"></p>
 <button class="btn solid" data-act="join">הצטרף</button></div>
 <div class="card"><h2>חיבור גיליון חדש</h2>
-<p class="hint">לוחצים פעם אחת. גוגל מבקשת אישור, והאפליקציה יוצרת את הגיליון ומחברת אותו. אם גוגל כותבת שהאפליקציה לא אומתה: מתקדם, ואז אישור.</p>
+<p class="hint">לוחצים פעם אחת. אם גוגל כותבת שהאפליקציה לא אומתה, לוחצים מתקדם ואז אישור. הגיליון נוצר לבד, ובשימוש היומי אין עוד אישורי גוגל.</p>
 <button class="btn solid" data-act="g-connect" id="gConnect">אישור גוגל ויצירת הגיליון</button>
 <p class="err" id="gErr"></p>
 <details class="fold"><summary>הגדרות מתקדמות</summary>
@@ -2191,7 +2192,7 @@ document.addEventListener('visibilitychange',()=>{
   if(hiddenAt&&(newDay||Date.now()-hiddenAt>10*60e3)&&!$$('dialog').some(d=>d.open)){persistNow();location.reload();return}
   if(SY.on)Sync.run();
 });
-window.addEventListener('pageshow',e=>{if(e.persisted){backToNow();render()}});
+window.addEventListener('pageshow',e=>{if(e.persisted){backToNow();render();try{const u=sessionStorage.getItem('kesef-gexec');if(u&&!SY.on)GCONNECT.finish(u).then(()=>{toast('הגיליון מחובר');location.hash='#sync';renderSync()}).catch(()=>{})}catch{}}});
 window.addEventListener('online',()=>{if(SY.on)Sync.run()});
 window.addEventListener('offline',()=>{if(SY.on)setSync('offline')});
 try{navigator.storage?.persist?.()}catch{}

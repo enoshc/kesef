@@ -12,7 +12,7 @@ document.addEventListener('visibilitychange',()=>{
   if(hiddenAt&&(newDay||Date.now()-hiddenAt>10*60e3)&&!$$('dialog').some(d=>d.open)){persistNow();location.reload();return}
   if(SY.on)Sync.run();
 });
-window.addEventListener('pageshow',e=>{if(e.persisted){backToNow();render()}});
+window.addEventListener('pageshow',e=>{if(e.persisted){backToNow();render();try{const u=sessionStorage.getItem('kesef-gexec');if(u&&!SY.on)GCONNECT.finish(u).then(()=>{toast('הגיליון מחובר');location.hash='#sync';renderSync()}).catch(()=>{})}catch{}}});
 window.addEventListener('online',()=>{if(SY.on)Sync.run()});
 window.addEventListener('offline',()=>{if(SY.on)setSync('offline')});
 try{navigator.storage?.persist?.()}catch{}
