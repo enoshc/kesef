@@ -26,7 +26,7 @@ def edit(path, subs):
     if t != o:
         p.write_text(t, encoding='utf-8')
 
-edit('index.html', [(r'var BUILD=\d+', f'var BUILD={n}'), (ASSET, rf'\g<1>{n}')])
+edit('index.html', [(r'var BUILD=\d+', f'var BUILD={n}'), (r'data-build="\d+"', f'data-build="{n}"'), (ASSET, rf'\g<1>{n}')])
 edit('sw.js', [(r"kesef-v\d+", f'kesef-v{n}'), (ASSET, rf'\g<1>{n}')])
 vj.write_text(json.dumps({'build': n}) + '\n', encoding='utf-8')
 print(n)

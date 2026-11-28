@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>
-(function(){var BUILD=57;if(location.protocol!=='https:')return;function go(){fetch('https://raw.githubusercontent.com/enoshc/kesef/main/version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){var b=j&&+j.build;if(!(b>BUILD))return;var key='kesef-up-'+b;var n=+(sessionStorage.getItem(key)||0);if(n>=2)return;sessionStorage.setItem(key,String(n+1));var done=function(){var u=new URL(location.href);u.searchParams.set('b',b);location.replace(u.pathname+u.search+u.hash)};if(!window.caches){done();return}caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))}).then(done,done)}).catch(function(){})}go();document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')go()})}());
+(function(){var BUILD=57;if(location.protocol!=='https:')return;function go(){fetch('https://raw.githubusercontent.com/enoshc/kesef/main/version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){var b=j&&+j.build;if(!(b>BUILD))return;var key='kesef-up-'+b;var n=+(sessionStorage.getItem(key)||0);if(n>=4)return;sessionStorage.setItem(key,String(n+1));var done=function(){var u=new URL(location.href);u.searchParams.set('b',String(b));u.searchParams.set('t',String(Date.now()));location.replace(u.pathname+u.search+u.hash)};var wipe=function(){if(!window.caches){done();return}caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))}).then(done,done)};if(!navigator.serviceWorker){wipe();return}navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.unregister()}))}).then(wipe,wipe)).catch(function(){})}go();document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')go()})}());
 </script>
 <script>window.__kesefInstall=null;window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__kesefInstall=e;});</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -84,7 +84,7 @@
     <hr>
     <a href="#settings" data-nav="settings"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg>הגדרות<span class="mbadge" id="mSync"></span><b class="cnt" data-unread hidden></b></a>
   </nav>
-  <p class="dnote">הנתונים נשארים אצלך. סנכרון, ייבוא, גיבוי, הודעות ותמונות נמצאים בהגדרות.</p>
+  <p class="dnote" data-build="57">הנתונים נשארים אצלך. סנכרון, ייבוא, גיבוי, הודעות ותמונות נמצאים בהגדרות.</p>
 </aside>
 <div class="scrim" id="scrim" hidden></div>
 <div class="scrim2" id="scrim2" hidden></div>

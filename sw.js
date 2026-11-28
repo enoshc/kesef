@@ -10,7 +10,7 @@ self.addEventListener('fetch',e=>{
   e.respondWith((async()=>{
     if(shell){
       try{
-        const res=await fetch(r);
+        const res=await fetch(r,{cache:'reload'});
         if(res&&res.ok){const cp=res.clone();caches.open(C).then(c=>c.put(r,cp))}
         return res;
       }catch(err){
