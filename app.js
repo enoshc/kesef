@@ -2141,5 +2141,24 @@ window.addEventListener('online',()=>{if(SY.on)Sync.run()});
 window.addEventListener('offline',()=>{if(SY.on)setSync('offline')});
 try{navigator.storage?.persist?.()}catch{}
 if('serviceWorker' in navigator&&location.protocol==='https:'){const hadSW=!!navigator.serviceWorker.controller;let swReload=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadSW&&!swReload){swReload=true;location.reload()}});navigator.serviceWorker.register('sw.js').then(r=>{r.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')r.update().catch(()=>{})})}).catch(()=>{})}
+/* ---------- install as an app (Android / desktop) ---------- */
+const INST={ev:null,
+  android(){return /Android/i.test(navigator.userAgent)},
+  inApp(){return /WhatsApp|FBAN|FBAV|Instagram|Line\/|Telegram|; wv\)/i.test(navigator.userAgent)},
+  dismissed(){try{return +localStorage.getItem('kesef-inst-x')>Date.now()}catch{return false}},
+  bar(html){let b=$('#instBar');if(!b){b=document.createElement('div');b.id='instBar';b.className='instbar';b.setAttribute('role','dialog');document.body.appendChild(b)}b.innerHTML=html+'<button class="instx" type="button" data-inst="x" aria-label="סגור">✕</button>';b.hidden=false},
+  render(){if(PUSH.standalone()||this.dismissed())return this.hide();
+    if(this.ev)return this.bar('<span><b>להתקין את הכסף שלי?</b><small>נפתחת כמו אפליקציה, בלי שורת כתובת</small></span><button class="btn solid sm" type="button" data-inst="go">התקן</button>');
+    if(this.android()&&this.inApp())return this.bar(`<span><b>פתח בכרום כדי להתקין</b><small>מתוך וואטסאפ אי אפשר להתקין אפליקציה</small></span><a class="btn solid sm" href="intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end">פתח בכרום</a>`);
+    if(this.android())return this.bar('<span><b>להתקנה כאפליקציה</b><small>בתפריט ⋮ למעלה בוחרים <b>התקנת אפליקציה</b> (לא "קיצור דרך")</small></span>');
+    this.hide()},
+  hide(){const b=$('#instBar');if(b)b.hidden=true}
+};
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();INST.ev=e;INST.render()});
+window.addEventListener('appinstalled',()=>{INST.ev=null;INST.hide();toast('האפליקציה הותקנה. מעכשיו פותחים אותה מהאייקון')});
+document.addEventListener('click',async e=>{const a=e.target.closest('[data-inst]');if(!a)return;
+  if(a.dataset.inst==='x'){try{localStorage.setItem('kesef-inst-x',String(Date.now()+7*864e5))}catch{}INST.hide();return}
+  if(a.dataset.inst==='go'&&INST.ev){const ev=INST.ev;INST.ev=null;try{await ev.prompt();const r=await ev.userChoice;if(r?.outcome!=='accepted')INST.render()}catch{}INST.render()}});
+setTimeout(()=>INST.render(),2500);
 window.__kesef={get S(){return S},get SY(){return SY},Sync};
 })();
