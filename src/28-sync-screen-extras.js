@@ -71,10 +71,17 @@ ${old?'<p class="hint bad">צריך קודם לעדכן את הסקריפט בג
 const joinUrl=ro=>APP_URL+'#join='+(INV.live&&INV.liveRo===!!ro&&INV.liveExp>Date.now()?INV.live:'');
 async function currentInvite(ro){
   if(INV.live&&INV.liveRo===!!ro&&INV.liveExp>Date.now())return INV.live;
-  const r=await Sync.call({action:'invite',ro:!!ro});
+  let r=null, failed=false;
+  try{r=await Sync.call({action:'invite',ro:!!ro})}catch(e){failed=true;r={err:String(e&&e.message||e)}}
   if(r&&r.ok&&r.code){INV.live=encInvite(SY.url,r.code);INV.liveRo=!!ro;INV.liveExp=+r.exp||Date.now()+48*3600*1000;return INV.live}
-  if(r&&r.err==='action')return inviteCode(!!ro);
-  throw new Error(r&&r.err||'server');
+  const soft=failed||!r||r.err==='action'||r.err==='notjson'||r.err==='server'||r.err==='pin'||r.err==='busy'||/abort/i.test(r.err||'');
+  if(!soft)throw new Error(r&&r.err||'server');
+  if(ro&&!INV.vkey)throw new Error('action');
+  if(!ro&&!(SY.url&&SY.key))throw new Error(r&&r.err||'server');
+  const c=inviteCode(!!ro);
+  if(!dec(c))throw new Error(r&&r.err||'server');
+  INV.live=c;INV.liveRo=!!ro;INV.liveExp=Date.now()+48*3600*1000;
+  return c;
 }
 function partnerCard(){
   const ro=INV.mode==='ro',old=SY.sv&&SY.sv<GSV,code=(INV.live&&INV.liveRo===ro&&INV.liveExp>Date.now())?INV.live:'';

@@ -1234,7 +1234,7 @@ const ACT={
   'sync-now':()=>Sync.run(true),
   'copy-code':async()=>{const ro=INV.mode==='ro';if(!(INV.live&&INV.liveRo===ro&&INV.liveExp>Date.now())){toast('קודם לוחצים על «צור קוד»');return}copyText(INV.live,'קוד ההצטרפות הועתק','קוד הצטרפות')},
   'share-code':async()=>{const ro=INV.mode==='ro';if(!(INV.live&&INV.liveRo===ro&&INV.liveExp>Date.now())){toast('קודם לוחצים על «צור קוד»');return}const text=`${ro?'קוד לצפייה בלבד':'קוד הצטרפות'} לחשבון המשותף שלנו ב"הכסף שלי" (חד־פעמי, ל־48 שעות):\n${INV.live}\n\nאו פשוט לפתוח את הקישור: ${joinUrl(ro)}\n\nבאייפון: קודם מוסיפים את האפליקציה למסך הבית, פותחים משם ← תפריט ← סנכרון משותף ← הצטרפות עם קוד.`;if(navigator.share){try{await navigator.share({title:'הכסף שלי, קוד הצטרפות',text});return}catch(e){if(e&&e.name==='AbortError')return}}copyText(text,'ההזמנה הועתקה, הדבק אותה בוואטסאפ','הזמנה')},
-  'inv-mint':async b=>{b.disabled=true;try{await currentInvite(INV.mode==='ro');renderSync();if(INV.qr)drawQR();toast('נוצר קוד ל־48 שעות. הוא עובד פעם אחת')}catch(e){toast(errText(e))}b.disabled=false},
+  'inv-mint':async b=>{b.disabled=true;try{const c=await currentInvite(INV.mode==='ro');renderSync();if(INV.qr)drawQR();toast(String(c).startsWith('KSF2.')?'נוצר קוד ל־48 שעות. הוא עובד פעם אחת':'נוצר קוד. מדביקים אותו בכתובת החדשה')}catch(e){toast(errText(e))}b.disabled=false},
   'rotate-key':async()=>{if(!(await ask('להחליף את מפתח החיבור?','כל שאר המכשירים יתנתקו עד שתשלח להם קוד חדש. כדאי אם קוד ישן הגיע למי שלא צריך.','החלף מפתח',true)))return;try{const nk=rid(24);const r=await Sync.call({action:'rotate-key',newKey:nk});if(!r||!r.ok)throw new Error(r&&r.err||'server');SY.key=nk;INV.live='';persistNow();saveSyncInfo();renderSync();toast('המפתח הוחלף. צור קוד הצטרפות חדש')}catch(e){toast(e.message==='action'?'צריך קודם לעדכן את הסקריפט בגיליון':errText(e))}},
   disconnect:async()=>{if(!(await ask('לנתק את המכשיר?','המכשיר יפסיק לסנכרן. הנתונים נשארים במכשיר ובגיליון, ואפשר להצטרף שוב עם הקוד.','נתק')))return;PUSH.disable();IDB.del('sync').catch(()=>{});SY={...SY,on:false,dirty:[],idirty:[],cfgDirty:false};S.tx=S.tx.filter(t=>!t.del);S.items=S.items.filter(t=>!t.del);persistNow();setSync('off');render();toast('המכשיר נותק מהגיליון')},
   'disconnect-wipe':async()=>{if(!(await ask('לנתק ולמחוק מהמכשיר?','המכשיר יתנתק, וכל התנועות, ההודעות והתמונות יימחקו ממנו. בגיליון ואצל המחוברים האחרים לא ישתנה כלום.','נתק ומחק',true)))return;
@@ -1850,10 +1850,17 @@ ${old?'<p class="hint bad">צריך קודם לעדכן את הסקריפט בג
 const joinUrl=ro=>APP_URL+'#join='+(INV.live&&INV.liveRo===!!ro&&INV.liveExp>Date.now()?INV.live:'');
 async function currentInvite(ro){
   if(INV.live&&INV.liveRo===!!ro&&INV.liveExp>Date.now())return INV.live;
-  const r=await Sync.call({action:'invite',ro:!!ro});
+  let r=null, failed=false;
+  try{r=await Sync.call({action:'invite',ro:!!ro})}catch(e){failed=true;r={err:String(e&&e.message||e)}}
   if(r&&r.ok&&r.code){INV.live=encInvite(SY.url,r.code);INV.liveRo=!!ro;INV.liveExp=+r.exp||Date.now()+48*3600*1000;return INV.live}
-  if(r&&r.err==='action')return inviteCode(!!ro);
-  throw new Error(r&&r.err||'server');
+  const soft=failed||!r||r.err==='action'||r.err==='notjson'||r.err==='server'||r.err==='pin'||r.err==='busy'||/abort/i.test(r.err||'');
+  if(!soft)throw new Error(r&&r.err||'server');
+  if(ro&&!INV.vkey)throw new Error('action');
+  if(!ro&&!(SY.url&&SY.key))throw new Error(r&&r.err||'server');
+  const c=inviteCode(!!ro);
+  if(!dec(c))throw new Error(r&&r.err||'server');
+  INV.live=c;INV.liveRo=!!ro;INV.liveExp=Date.now()+48*3600*1000;
+  return c;
 }
 function partnerCard(){
   const ro=INV.mode==='ro',old=SY.sv&&SY.sv<GSV,code=(INV.live&&INV.liveRo===ro&&INV.liveExp>Date.now())?INV.live:'';
