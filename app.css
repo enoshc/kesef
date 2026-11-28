@@ -551,6 +551,7 @@ body.ro .sdot{position:relative}
 .setl{max-width:860px;margin-inline:auto}
 .ssec{padding:0}
 .ssec>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px;padding:12px clamp(14px,2.5vw,22px)}
+.ssec>summary *{pointer-events:none}
 .ssec>summary::-webkit-details-marker{display:none}
 .ssec>summary span{display:grid}
 .ssec>summary b{font:700 17px Rubik,sans-serif}
