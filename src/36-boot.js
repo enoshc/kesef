@@ -1,4 +1,5 @@
 /* ---------- boot ---------- */
+try{if(location.hash.includes('access_token=')){const p=new URLSearchParams(location.hash.slice(1));const t=p.get('access_token');if(t)sessionStorage.setItem('kesef-gtok',t);history.replaceState(null,'',location.pathname+location.search+'#sync')}}catch{}
 load();if(LOCK.on())LOCK.show();takeJoinHash();takeGsHash();document.body.classList.toggle('ro',!!(SY.on&&SY.ro));runRec(true);route();loadAvatar();resetIdle();if(SY.on){saveSyncInfo();setTimeout(()=>PUSH.refresh(),4000)}
 if(SY.on){setSync('ok');Sync.run(true)}
 setInterval(()=>{if(SY.on&&document.visibilityState==='visible')Sync.run()},20000);
@@ -17,3 +18,4 @@ window.addEventListener('offline',()=>{if(SY.on)setSync('offline')});
 try{navigator.storage?.persist?.()}catch{}
 if('serviceWorker' in navigator&&location.protocol==='https:'){const hadSW=!!navigator.serviceWorker.controller;let swReload=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadSW&&!swReload){swReload=true;location.reload()}});navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')r.update().catch(()=>{})})}).catch(()=>{})}
 const verEl=document.querySelector('.appver[data-build]');if(verEl)verEl.textContent='גרסה '+verEl.dataset.build;
+try{const gt=sessionStorage.getItem('kesef-gtok');if(gt&&!SY.on){sessionStorage.removeItem('kesef-gtok');GCONNECT.continueWith(gt,$('#gConnect'))}}catch{}

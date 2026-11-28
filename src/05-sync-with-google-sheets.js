@@ -127,17 +127,22 @@ const CONNECT_HELP='לא הצלחתי להתחבר לגיליון. בדוק שב
 
 /* מפתח החיבור לגוגל (OAuth Web client) של האפליקציה. הוא ציבורי מטבעו ועובד רק מ-enoshc.github.io */
 const GCLIENT='446809550402-id5fiql1pdlipru1cqc9fnqjn1nl80n5.apps.googleusercontent.com';
+const GSCOPES=['https://www.googleapis.com/auth/spreadsheets','https://www.googleapis.com/auth/drive.file','https://www.googleapis.com/auth/script.projects','https://www.googleapis.com/auth/script.deployments'].join(' ');
 const GCONNECT={
   id(){try{return localStorage.getItem('kesef-gclient')||GCLIENT}catch{return GCLIENT}},
   lib(){if(window.google?.accounts?.oauth2)return Promise.resolve();return new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=()=>res();s.onerror=()=>rej(new Error('lib'));document.head.appendChild(s)})},
-  token(){const id=this.id();if(!id)return Promise.reject(new Error('noclient'));return this.lib().then(()=>new Promise((resolve,reject)=>{const tc=google.accounts.oauth2.initTokenClient({client_id:id,scope:['https://www.googleapis.com/auth/spreadsheets','https://www.googleapis.com/auth/drive.file','https://www.googleapis.com/auth/script.projects','https://www.googleapis.com/auth/script.deployments'].join(' '),callback:r=>{if(r&&r.access_token)resolve(r.access_token);else reject(new Error(r&&r.error||'auth'))},error_callback:e=>reject(new Error(e&&e.type||'auth'))});tc.requestAccessToken({prompt:'consent'})}))},
+  touch(){const ua=navigator.userAgent||'';return /iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1)||matchMedia('(display-mode: standalone)').matches||navigator.standalone},
+  redirect(){const back=new URL('./',location.href).href;const u=new URL('https://accounts.google.com/o/oauth2/v2/auth');u.searchParams.set('client_id',this.id());u.searchParams.set('redirect_uri',back);u.searchParams.set('response_type','token');u.searchParams.set('scope',GSCOPES);u.searchParams.set('include_granted_scopes','true');u.searchParams.set('prompt','consent');u.searchParams.set('state','kesef');location.assign(u.href)},
+  token(){const id=this.id();if(!id)return Promise.reject(new Error('noclient'));return new Promise((resolve,reject)=>{const tc=google.accounts.oauth2.initTokenClient({client_id:id,scope:GSCOPES,callback:r=>{if(r&&r.access_token)resolve(r.access_token);else reject(new Error(r&&r.error||'auth'))},error_callback:e=>reject(new Error(e&&e.type||'auth'))});tc.requestAccessToken({prompt:'consent'})})},
   async api(tok,url,body,method){const r=await fetch(url,{method:method||'POST',headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch{}if(!r.ok){const e=new Error((j&&j.error&&(j.error.message||j.error.status))||t.slice(0,180)||('http '+r.status));e.status=r.status;throw e}return j},
-  async finish(url,popup){let opened=false;for(let i=0;i<24;i++){try{await connectNew(url);if(popup&&!popup.closed)popup.close();return}catch(e){const m=String(e&&e.message||e);if(m!=='notjson'&&m!=='server')throw e;if(!opened){opened=true;if(popup&&!popup.closed)popup.location.href=url;else window.open(url,'_blank')}await new Promise(r=>setTimeout(r,3000))}}throw new Error('allow')},
-  explain(e){const m=String(e&&e.message||e);if(m==='noclient')return 'חסר מפתח חיבור לגוגל. מדביקים אותו פעם אחת תחת «הגדרות מתקדמות».';if(m==='popup_closed'||m==='access_denied')return 'האישור בוטל.';if(m==='lib')return 'לא נטען חלון גוגל. בדוק שיש אינטרנט.';if(/has not been used|is disabled|Apps Script API/i.test(m)||e.status===403)return 'APIOFF';if(m==='allow')return 'בחלון של גוגל לוחצים Allow, ואז שוב על הכפתור.';if(m==='noexec')return 'הגיליון נוצר, אבל גוגל לא החזירה כתובת חיבור.';return 'לא הצלחתי לסיים. '+m.slice(0,180)},
-  async run(btn){const er=$('#gErr');if(er)er.textContent='';const popup=window.open('about:blank','_blank');btn.disabled=true;const prev=btn.textContent;
-    try{btn.textContent='ממתין לאישור גוגל…';const tok=await this.token();btn.textContent='יוצר את הגיליון…';
+  async finish(url){try{await connectNew(url);sessionStorage.removeItem('kesef-gexec');return}catch(e){const m=String(e&&e.message||e);if(m!=='notjson'&&m!=='server')throw e;sessionStorage.setItem('kesef-gexec',url);const er=$('#gErr');if(er)er.innerHTML='נשאר אישור אחד של גוגל. לוחצים, מאשרים, וחוזרים לאפליקציה. <a class="btn solid sm" href="'+esc(url)+'">אישור בגוגל</a>';const err=new Error('allow');err.shown=true;throw err}},
+  explain(e){const m=String(e&&e.message||e);if(m==='noclient')return 'חסר מפתח חיבור לגוגל. מדביקים אותו פעם אחת תחת «הגדרות מתקדמות».';if(m==='popup_closed'||m==='access_denied')return 'האישור בוטל.';if(m==='popup_failed_to_open')return 'האייפון חסם את החלון. מעבירים לעמוד של גוגל.';if(m==='lib')return 'לא נטען עמוד גוגל. בדוק שיש אינטרנט.';if(/has not been used|is disabled|Apps Script API/i.test(m)||e.status===403)return 'APIOFF';if(m==='allow')return '';if(m==='noexec')return 'הגיליון נוצר, אבל גוגל לא החזירה כתובת חיבור.';if(!/[\u0590-\u05FF]/.test(m))return 'לא הצלחתי לסיים. נסה שוב.';return m.slice(0,180)},
+  async continueWith(tok,btn){const er=$('#gErr');if(er)er.textContent='';if(btn){btn.disabled=true;btn.textContent='יוצר את הגיליון…'}
+    try{
+      const pend=sessionStorage.getItem('kesef-gexec');
+      if(pend){if(btn)btn.textContent='מתחבר…';await this.finish(pend);toast('הגיליון מחובר');location.hash='#sync';renderSync();return}
       const ss=await this.api(tok,'https://sheets.googleapis.com/v4/spreadsheets',{properties:{title:'הכסף שלי',locale:'he_IL',timeZone:'Asia/Jerusalem'}});
-      btn.textContent='מתקין את החיבור…';
+      if(btn)btn.textContent='מתקין את החיבור…';
       const proj=await this.api(tok,'https://script.googleapis.com/v1/projects',{title:'הכסף שלי',parentId:ss.spreadsheetId});
       const code=await (await fetch('apps-script.gs',{cache:'no-store'})).text();
       const manifest={timeZone:'Asia/Jerusalem',exceptionLogging:'STACKDRIVER',runtimeVersion:'V8',oauthScopes:['https://www.googleapis.com/auth/spreadsheets.currentonly','https://www.googleapis.com/auth/drive','https://www.googleapis.com/auth/script.scriptapp','https://www.googleapis.com/auth/script.external_request','https://www.googleapis.com/auth/script.send_mail','https://www.googleapis.com/auth/userinfo.email'],webapp:{executeAs:'USER_DEPLOYING',access:'ANYONE_ANONYMOUS'}};
@@ -145,10 +150,16 @@ const GCONNECT={
       const ver=await this.api(tok,'https://script.googleapis.com/v1/projects/'+proj.scriptId+'/versions',{description:'kesef'});
       const dep=await this.api(tok,'https://script.googleapis.com/v1/projects/'+proj.scriptId+'/deployments',{versionNumber:ver.versionNumber,manifestFileName:'appsscript',description:'הכסף שלי'});
       const url=(dep.entryPoints||[]).map(p=>p.webApp&&p.webApp.url).find(Boolean);if(!url)throw new Error('noexec');
-      btn.textContent='נשאר לאשר לגוגל…';await this.finish(url,popup);
+      if(btn)btn.textContent='נשאר לאשר לגוגל…';await this.finish(url);
       toast('הגיליון נוצר ומחובר');location.hash='#sync';renderSync();
-    }catch(e){if(popup&&!popup.closed)popup.close();if(er){const x=this.explain(e);if(x==='APIOFF')er.innerHTML='צעד אחד, פעם אחת: בעמוד שנפתח מדליקים את <b>Google Apps Script API</b> (מתג אחד), חוזרים ולוחצים שוב. <a href="https://script.google.com/home/usersettings" target="_blank" rel="noopener">פתח את העמוד</a>';else er.textContent=x};btn.disabled=false;btn.textContent=prev}}
+    }catch(e){if(e&&e.shown){if(btn){btn.disabled=false;btn.textContent='אישור גוגל ויצירת הגיליון'}return}if(er){const x=this.explain(e);if(x==='APIOFF')er.innerHTML='צעד אחד, פעם אחת: בעמוד שנפתח מדליקים את <b>Google Apps Script API</b> (מתג אחד), חוזרים ולוחצים שוב. <a href="https://script.google.com/home/usersettings" target="_blank" rel="noopener">פתח את העמוד</a>';else if(x)er.textContent=x}if(btn){btn.disabled=false;btn.textContent='אישור גוגל ויצירת הגיליון'}}},
+  run(btn){const er=$('#gErr');if(er)er.textContent='';
+    if(sessionStorage.getItem('kesef-gexec')){this.continueWith('',btn);return}
+    if(this.touch()||!window.google?.accounts?.oauth2){this.redirect();return}
+    btn.disabled=true;btn.textContent='ממתין לאישור גוגל…';
+    this.token().then(tok=>this.continueWith(tok,btn)).catch(e=>{if(String(e&&e.message)==='popup_failed_to_open'){this.redirect();return}if(er)er.textContent=this.explain(e);btn.disabled=false;btn.textContent='אישור גוגל ויצירת הגיליון'})}
 };
+GCONNECT.lib().catch(()=>{});
 
 async function connectNew(url){
   url=url.trim();if(!validUrl(url))throw new Error('url');

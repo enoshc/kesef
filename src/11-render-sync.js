@@ -37,7 +37,7 @@ ${partnerCard()}`}
 <button class="btn solid" data-act="g-connect" id="gConnect">אישור גוגל ויצירת הגיליון</button>
 <p class="err" id="gErr"></p>
 <details class="fold"><summary>הגדרות מתקדמות</summary>
-<p class="hint">פעם אחת מדביקים כאן מפתח חיבור מגוגל (Web client). המקור המורשה: https://enoshc.github.io</p>
+<p class="hint">פעם אחת מדביקים כאן מפתח חיבור מגוגל (Web client). ב-Authorized JavaScript origins: https://enoshc.github.io וב-Authorized redirect URIs: https://enoshc.github.io/kesef/</p>
 <input class="field code" id="gClient" placeholder="xxxx.apps.googleusercontent.com" value="${esc((()=>{try{return localStorage.getItem('kesef-gclient')||''}catch{return ''}})())}" aria-label="מפתח חיבור גוגל">
 <div class="btnrow"><button class="btn sm" type="button" data-act="g-save">שמור מפתח</button><a class="btn sm" href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">יצירת מפתח</a><a class="btn sm" href="https://script.google.com/home/usersettings" target="_blank" rel="noopener">הדלקת Apps Script API</a></div>
 </details>
