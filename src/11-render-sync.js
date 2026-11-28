@@ -26,7 +26,7 @@ ${partnerCard()}`}
   }
   const last=sessionStorage.getItem('kesef-url')||'';
   b.innerHTML=`<div class="card"><h2>ניהול משותף דרך גוגל שיטס</h2>
-<p class="hint" style="margin:0">מחברים את האפליקציה לגיליון גוגל שלכם. כל מה שמישהו מוסיף מופיע אצל כולם ובגיליון עצמו, ואפשר לערוך גם בגיליון. הנתונים נשארים בחשבון הגוגל שלכם. האתר הזה יושב על enoshc.github.io יחד עם אתרים אחרים של אותו חשבון, אז אל תפרסמו שם עמוד נוסף.</p></div>
+<p class="hint" style="margin:0">מחברים את האפליקציה לגיליון גוגל שלכם. כל מה שמישהו מוסיף מופיע אצל כולם ובגיליון עצמו, ואפשר לערוך גם בגיליון. הנתונים נשארים בחשבון הגוגל שלכם.${location.hostname==='enoshc.github.io'?' האתר הזה עדיין יושב עם אתרים אחרים של אותו חשבון. הכתובת הנפרדת היא kesef-app.github.io, ועוברים אליה עם קוד הצטרפות.':''}</p></div>
 <div class="card"><h2>יש לך קוד הצטרפות?</h2><p class="hint">אם השותף שלך כבר חיבר גיליון, הדבק כאן את הקוד שהוא שלח.</p>
 <textarea class="field code" id="joinCode" rows="3" placeholder="KSF2.…" aria-label="קוד הצטרפות">${esc((()=>{try{return sessionStorage.getItem('kesef-join')||''}catch{return ''}})())}</textarea>
 <label class="chk"><input type="checkbox" id="joinMerge"${!sample&&TX().length?'':' disabled'}>הוסף לגיליון גם את התנועות שכבר יש לי במכשיר</label>

@@ -381,14 +381,14 @@ function urlProblem(u){
 }
 const CONNECT_HELP='לא הצלחתי להתחבר לגיליון. בדוק שבחלון הפריסה נבחר Web app, ש־Who has access הוא Anyone (ולא Anyone with Google account), ושאישרת את ההרשאות. אם שינית משהו, צריך לפרוס שוב ולהעתיק את הכתובת החדשה.';
 
-/* מפתח החיבור לגוגל (OAuth Web client) של האפליקציה. הוא ציבורי מטבעו ועובד רק מ-enoshc.github.io */
+/* מפתח החיבור לגוגל (OAuth Web client). ציבורי מטבעו, ועובד רק מכתובות שנשמרו אצלו בגוגל. */
 const GCLIENT='446809550402-id5fiql1pdlipru1cqc9fnqjn1nl80n5.apps.googleusercontent.com';
 const GSCOPES=['https://www.googleapis.com/auth/spreadsheets','https://www.googleapis.com/auth/script.projects','https://www.googleapis.com/auth/script.deployments'].join(' ');
 const GCONNECT={
   id(){try{return localStorage.getItem('kesef-gclient')||GCLIENT}catch{return GCLIENT}},
   lib(){if(window.google?.accounts?.oauth2)return Promise.resolve();return new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=()=>res();s.onerror=()=>rej(new Error('lib'));document.head.appendChild(s)})},
   touch(){const ua=navigator.userAgent||'';return /iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1)||matchMedia('(display-mode: standalone)').matches||navigator.standalone},
-  redirect(){const back='https://enoshc.github.io/kesef/';const u=new URL('https://accounts.google.com/o/oauth2/v2/auth');u.searchParams.set('client_id',this.id());u.searchParams.set('redirect_uri',back);u.searchParams.set('response_type','token');u.searchParams.set('scope',GSCOPES);u.searchParams.set('include_granted_scopes','true');const st=rid(24);try{sessionStorage.setItem('kesef-gstate',st)}catch{}u.searchParams.set('state',st);location.assign(u.href)},
+  redirect(){const back=APP_URL;const u=new URL('https://accounts.google.com/o/oauth2/v2/auth');u.searchParams.set('client_id',this.id());u.searchParams.set('redirect_uri',back);u.searchParams.set('response_type','token');u.searchParams.set('scope',GSCOPES);u.searchParams.set('include_granted_scopes','true');const st=rid(24);try{sessionStorage.setItem('kesef-gstate',st)}catch{}u.searchParams.set('state',st);location.assign(u.href)},
   token(){const id=this.id();if(!id)return Promise.reject(new Error('noclient'));return new Promise((resolve,reject)=>{const tc=google.accounts.oauth2.initTokenClient({client_id:id,scope:GSCOPES,callback:r=>{if(r&&r.access_token)resolve(r.access_token);else reject(new Error(r&&r.error||'auth'))},error_callback:e=>reject(new Error(e&&e.type||'auth'))});tc.requestAccessToken({prompt:'consent'})})},
   async api(tok,url,body,method){let last;for(let i=0;i<3;i++){try{return await this.apiOnce(tok,url,body,method)}catch(e){last=e;if(e.message!=='net'&&e.message!=='scriptnet'&&e.message!=='sheetsnet')throw e;await new Promise(r=>setTimeout(r,500*(i+1)))}}throw last},
   tokOk(t){return typeof t==='string'&&t.length>20&&/^[\x21-\x7E]+$/.test(t)},
@@ -774,7 +774,7 @@ ${partnerCard()}`}
   }
   const last=sessionStorage.getItem('kesef-url')||'';
   b.innerHTML=`<div class="card"><h2>ניהול משותף דרך גוגל שיטס</h2>
-<p class="hint" style="margin:0">מחברים את האפליקציה לגיליון גוגל שלכם. כל מה שמישהו מוסיף מופיע אצל כולם ובגיליון עצמו, ואפשר לערוך גם בגיליון. הנתונים נשארים בחשבון הגוגל שלכם. האתר הזה יושב על enoshc.github.io יחד עם אתרים אחרים של אותו חשבון, אז אל תפרסמו שם עמוד נוסף.</p></div>
+<p class="hint" style="margin:0">מחברים את האפליקציה לגיליון גוגל שלכם. כל מה שמישהו מוסיף מופיע אצל כולם ובגיליון עצמו, ואפשר לערוך גם בגיליון. הנתונים נשארים בחשבון הגוגל שלכם.${location.hostname==='enoshc.github.io'?' האתר הזה עדיין יושב עם אתרים אחרים של אותו חשבון. הכתובת הנפרדת היא kesef-app.github.io, ועוברים אליה עם קוד הצטרפות.':''}</p></div>
 <div class="card"><h2>יש לך קוד הצטרפות?</h2><p class="hint">אם השותף שלך כבר חיבר גיליון, הדבק כאן את הקוד שהוא שלח.</p>
 <textarea class="field code" id="joinCode" rows="3" placeholder="KSF2.…" aria-label="קוד הצטרפות">${esc((()=>{try{return sessionStorage.getItem('kesef-join')||''}catch{return ''}})())}</textarea>
 <label class="chk"><input type="checkbox" id="joinMerge"${!sample&&TX().length?'':' disabled'}>הוסף לגיליון גם את התנועות שכבר יש לי במכשיר</label>
@@ -2285,7 +2285,7 @@ window.addEventListener('offline',()=>{if(SY.on)setSync('offline')});
 try{navigator.storage?.persist?.()}catch{}
 if('serviceWorker' in navigator&&location.protocol==='https:'){const hadSW=!!navigator.serviceWorker.controller;let swReload=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadSW&&!swReload){swReload=true;location.reload()}});navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')r.update().catch(()=>{})})}).catch(()=>{})}
 const verEl=document.querySelector('.appver[data-build]');if(verEl)verEl.textContent='גרסה '+verEl.dataset.build;
-try{const ge=sessionStorage.getItem('kesef-gerr');if(ge){sessionStorage.removeItem('kesef-gerr');const er=$('#gErr');if(er)er.textContent=ge==='redirect_uri_mismatch'?'הכתובת עדיין לא שמורה אצל גוגל. מוסיפים https://enoshc.github.io/kesef/ ושומרים.':ge==='access_denied'?'האישור בוטל.':ge==='state'?'החיבור לגוגל לא הגיע מהמכשיר הזה ולכן נחסם. לוחצים שוב על «אישור גוגל ויצירת הגיליון».':('גוגל סירבה: '+ge)}const gt=sessionStorage.getItem('kesef-gtok');if(gt&&!SY.on)GCONNECT.continueWith(gt,$('#gConnect'))}catch{}
+try{const ge=sessionStorage.getItem('kesef-gerr');if(ge){sessionStorage.removeItem('kesef-gerr');const er=$('#gErr');if(er)er.textContent=ge==='redirect_uri_mismatch'?'הכתובת עדיין לא שמורה אצל גוגל. מוסיפים '+APP_URL+' ושומרים.':ge==='access_denied'?'האישור בוטל.':ge==='state'?'החיבור לגוגל לא הגיע מהמכשיר הזה ולכן נחסם. לוחצים שוב על «אישור גוגל ויצירת הגיליון».':('גוגל סירבה: '+ge)}const gt=sessionStorage.getItem('kesef-gtok');if(gt&&!SY.on)GCONNECT.continueWith(gt,$('#gConnect'))}catch{}
 /* ---------- install: one button where the browser allows it ---------- */
 const INST={ev:window.__kesefInstall||null,
   ua(){return navigator.userAgent||''},

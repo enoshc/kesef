@@ -516,7 +516,7 @@ function onEdit(e) {
 }
 
 /** תפריט "הכסף שלי" בגיליון: חיבור לאפליקציה בלחיצה, בלי להעתיק כתובות. */
-var KESEF_APP_URL = 'https://enoshc.github.io/kesef/';
+var KESEF_APP_URL = 'https://kesef-app.github.io/';
 function onOpen() {
   try {
     SpreadsheetApp.getUi().createMenu('הכסף שלי')
