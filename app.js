@@ -747,7 +747,7 @@ ${partnerCard()}`}
 <li><div><b>מדביקים את הקוד</b><p>מוחקים את מה שכתוב בעורך, מדביקים את הקוד ושומרים (סמל הדיסקט).</p><div class="btnrow" style="margin:0"><button class="btn solid sm" data-act="copy-gs">העתק את הקוד</button><button class="btn sm" data-act="show-gs">הצג את הקוד</button></div></div></li>
 <li><div><b>פורסים כאפליקציית ווב</b><p><kbd>Deploy</kbd> ← <kbd>New deployment</kbd> ← בגלגל השיניים שליד Select type בוחרים <kbd>Web app</kbd> (לא Library). ב־<kbd>Execute as</kbd> בוחרים <kbd>Me</kbd>, וב־<kbd>Who has access</kbd> בוחרים <kbd>Anyone</kbd>. לוחצים <kbd>Deploy</kbd>.</p></div></li>
 <li><div><b>מאשרים הרשאות</b><p><kbd>Authorize access</kbd> ← בוחרים את החשבון ← <kbd>Advanced</kbd> ← <kbd>Go to … (unsafe)</kbd> ← <kbd>Allow</kbd>. גוגל מזהירה כי זה סקריפט שלא עבר אישור שלהם. זה הסקריפט שלך, בגיליון שלך, והוא ניגש רק לגיליון הזה ולתיקיית הקבלות.</p></div></li>
-<li><div><b>מדביקים כאן את הכתובת</b><p>אחרי Deploy מופיע <kbd>Web app URL</kbd>. מעתיקים אותו, כתובת שמתחילה ב־script.google.com/macros/s/ ומסתיימת ב־<kbd>/exec</kbd>, ומדביקים:</p>
+<li><div><b>מחברים</b><p><b>הכי פשוט:</b> חוזרים לגיליון, מרעננים את הדף, ובתפריט החדש <kbd>הכסף שלי</kbd> ← <kbd>חיבור לאפליקציה</kbd> לוחצים על הכפתור, או סורקים את הקוד מהטלפון. האפליקציה תתחבר לבד.</p><p>או ידנית: אחרי Deploy מופיע <kbd>Web app URL</kbd>. מעתיקים אותו, כתובת שמתחילה ב־script.google.com/macros/s/ ומסתיימת ב־<kbd>/exec</kbd>, ומדביקים:</p>
 <input class="field code" id="gsUrl" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(last)}" aria-label="כתובת ה־Web app">
 <p class="err" id="gsErr"></p><button class="btn solid" data-act="connect">חבר את הגיליון</button></div></li>
 </ol>
@@ -1162,7 +1162,7 @@ $('#prev').addEventListener('click',()=>{ui.cur=shiftYm(ui.cur,-1);render()});
 $('#next').addEventListener('click',()=>{ui.cur=shiftYm(ui.cur,1);render()});
 $('#mlabel').addEventListener('click',()=>{ui.cur=nowYm;render()});
 svg.addEventListener('click',e=>{const k=e.target.closest('[data-k]')?.dataset.k;if(k){ui.cur=k;render()}});
-window.addEventListener('hashchange',()=>{if(takeJoinHash())return;route()});
+window.addEventListener('hashchange',()=>{if(takeJoinHash()||takeGsHash())return;route()});
 
 $('#q').addEventListener('input',e=>{ui.q=e.target.value.trim();renderTx()});
 function renderFilt(){const ch=[],rvN=TX().filter(t=>t.x?.rv).length;
@@ -1744,6 +1744,11 @@ Object.assign(ACT,{
 });
 $('#syncBody').addEventListener('click',e=>{const g=e.target.closest('#gsMode button');if(g){ui.gsMode=g.dataset.v;renderSync();return}
   const m=e.target.closest('#invMode button');if(m){INV.mode=m.dataset.v;renderSync();if(INV.qr)drawQR()}});
+function takeGsHash(){const m=location.hash.match(/^#gs=([^&]+)/);if(!m)return false;let u='';try{u=decodeURIComponent(m[1])}catch{}history.replaceState(null,'',location.pathname+'#sync');
+  if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u))return false;
+  if(SY.on){toast('המכשיר כבר מחובר לגיליון. כדי להחליף, קודם מנתקים בהגדרות הסנכרון');return true}
+  try{sessionStorage.setItem('kesef-url',u)}catch{}
+  setTimeout(async()=>{route();if(!(await ask('לחבר את הגיליון שיצרת?','האפליקציה תשמור את הנתונים בגיליון שממנו לחצת על הקישור. אשר רק אם יצרת את הגיליון הזה בעצמך עכשיו.','חבר')))return;const b=document.querySelector('[data-act="connect"]');if(b)ACT.connect(b)},350);return true}
 function takeJoinHash(){const m=location.hash.match(/^#join=(KSF1\.[A-Za-z0-9_-]+)/);if(!m)return false;try{sessionStorage.setItem('kesef-join',m[1])}catch{}history.replaceState(null,'',location.pathname+'#sync');return true}
 
 /* ---------- subscriptions, trips, split ---------- */
@@ -2156,7 +2161,7 @@ document.addEventListener('submit',e=>{if(SY.on&&SY.ro&&!e.target.closest('#lock
 document.addEventListener('change',e=>{if(SY.on&&SY.ro&&e.target.closest('#impFile,#albFile,#bkFile,#txFile,#pFile')){e.target.value='';roStop(e)}},true);
 
 /* ---------- boot ---------- */
-load();if(LOCK.on())LOCK.show();takeJoinHash();document.body.classList.toggle('ro',!!(SY.on&&SY.ro));runRec(true);route();loadAvatar();resetIdle();if(SY.on){saveSyncInfo();setTimeout(()=>PUSH.refresh(),4000)}
+load();if(LOCK.on())LOCK.show();takeJoinHash();takeGsHash();document.body.classList.toggle('ro',!!(SY.on&&SY.ro));runRec(true);route();loadAvatar();resetIdle();if(SY.on){saveSyncInfo();setTimeout(()=>PUSH.refresh(),4000)}
 if(SY.on){setSync('ok');Sync.run(true)}
 setInterval(()=>{if(SY.on&&document.visibilityState==='visible')Sync.run()},20000);
 setInterval(()=>{if(SY.on)chrome()},30000);
@@ -2184,7 +2189,7 @@ const INST={ev:window.__kesefInstall||null,
   chrome(){return /Chrome\/|CriOS/.test(this.ua())&&!/EdgA\/|OPR\/|SamsungBrowser|; wv\)/.test(this.ua())},
   dismissed(){try{return +localStorage.getItem('kesef-inst-x')>Date.now()}catch{return false}},
   chromeHref(){const back=encodeURIComponent(location.href);return `intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${back};end`},
-  bar(html){let b=$('#instBar');if(!b){b=document.createElement('div');b.id='instBar';b.className='instbar';b.setAttribute('role','dialog');document.body.appendChild(b)}b.innerHTML=html+'<button class="instx" type="button" data-inst="x" aria-label="סגור">✕</button>';b.hidden=false},
+  bar(html){let b=$('#instBar');if(!b){b=document.createElement('div');b.id='instBar';b.className='instbar';b.setAttribute('role','region');b.setAttribute('aria-label','התקנת האפליקציה');document.body.appendChild(b)}b.innerHTML=html+'<button class="instx" type="button" data-inst="x" aria-label="סגור">✕</button>';b.hidden=false},
   render(){if(PUSH.standalone()||this.dismissed())return this.hide();
     if(this.ev)return this.bar('<span><b>להתקין את הכסף שלי</b><small>אחר כך נפתחת מהאייקון, בלי שורת כתובת</small></span><button class="btn solid sm" type="button" data-inst="go">התקן</button>');
     if(this.ios())return this.bar(`<span><b>להוסיף למסך הבית</b><small>לוחצים על השיתוף${this.ipad()?'':' למטה'}, ואז «הוסף למסך הבית»</small></span>`);

@@ -611,6 +611,41 @@ function onEdit(e) {
   } catch (err) {}
 }
 
+/** תפריט "הכסף שלי" בגיליון: חיבור לאפליקציה בלחיצה, בלי להעתיק כתובות. */
+var KESEF_APP_URL = 'https://enoshc.github.io/kesef/';
+function onOpen() {
+  try {
+    SpreadsheetApp.getUi().createMenu('הכסף שלי')
+      .addItem('חיבור לאפליקציה', 'kesefConnect')
+      .addToUi();
+  } catch (e) {}
+}
+
+function kesefConnect() {
+  var url = '';
+  try { url = ScriptApp.getService().getUrl() || ''; } catch (e) {}
+  var ok = /\/exec$/.test(url);
+  var link = ok ? KESEF_APP_URL + '#gs=' + encodeURIComponent(url) : '';
+  var esc = function (t) { return String(t).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); };
+  var css = '<style>body{font:15px/1.6 Arial,sans-serif;direction:rtl;margin:0;padding:4px 6px;color:#14201a}' +
+    'a.btn{display:block;text-align:center;background:#00a862;color:#fff;text-decoration:none;font-weight:700;padding:12px;border-radius:999px;margin:12px 0}' +
+    'ol{padding-inline-start:20px}kbd{background:#eef4f0;border:1px solid #cfe0d6;border-radius:4px;padding:0 4px;font-size:13px}#qr{display:flex;justify-content:center}#qr svg{width:180px;height:180px}small{color:#56615b}</style>';
+  var html;
+  if (ok) {
+    html = css + '<p><b>הגיליון מוכן.</b> לחיצה על הכפתור פותחת את האפליקציה ומחברת אותה לגיליון הזה.</p>' +
+      '<a class="btn" href="' + esc(link) + '" target="_blank" rel="noopener">פתח וחבר את האפליקציה</a>' +
+      '<p><small>בטלפון: סורקים את הקוד עם המצלמה.</small></p><div id="qr"></div>' +
+      '<script src="' + KESEF_APP_URL + 'qrcode.js"></script><script>try{var q=qrcode(0,"L");q.addData(' + JSON.stringify(link) + ');q.make();document.getElementById("qr").innerHTML=q.createSvgTag({cellSize:4,margin:2,scalable:true})}catch(e){}</script>';
+  } else {
+    html = css + '<p><b>עוד צעד אחד: לפרסם את הסקריפט.</b></p><ol>' +
+      '<li><kbd>Extensions</kbd> ← <kbd>Apps Script</kbd></li>' +
+      '<li><kbd>Deploy</kbd> ← <kbd>New deployment</kbd> ← בגלגל השיניים: <kbd>Web app</kbd></li>' +
+      '<li><kbd>Execute as</kbd>: <kbd>Me</kbd>, <kbd>Who has access</kbd>: <kbd>Anyone</kbd> ← <kbd>Deploy</kbd>, ומאשרים הרשאות</li>' +
+      '<li>חוזרים לכאן: <kbd>הכסף שלי</kbd> ← <kbd>חיבור לאפליקציה</kbd>. הכפתור יופיע.</li></ol>';
+  }
+  SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutput(html).setWidth(380).setHeight(ok ? 430 : 300), 'חיבור לאפליקציה');
+}
+
 /** מריצים את הפונקציה הזו פעם אחת מהעורך (Run) כדי לאשר שליחת מיילים ותזמון. */
 function authorize() {
   MailApp.getRemainingDailyQuota();
