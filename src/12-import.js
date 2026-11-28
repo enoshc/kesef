@@ -41,7 +41,7 @@ function findHeader(){let best=0,score=0;IMP.aoa.slice(0,20).forEach((r,i)=>{con
 function loadSheet(){const ws=IMP.wb.Sheets[IMP.sheet];IMP.aoa=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:'',blankrows:false});findHeader();guessMap();parseImp();renderImport();}
 function ruleCat(n,kind){for(const [name,rx] of (kind==='inc'?IRULES:RULES))if(rx.test(n)){const c=S.cats.find(x=>x.k===kind&&x.name===name);if(c)return c.id}return ''}
 let pdfP=null;
-function loadPdf(){if(window.pdfjsLib)return Promise.resolve();return pdfP||(pdfP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';s.onload=()=>{pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';res()};s.onerror=()=>{pdfP=null;rej(new Error('pdf'))};document.head.appendChild(s)}))}
+function loadPdf(){if(window.pdfjsLib)return Promise.resolve();return pdfP||(pdfP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='vendor/pdf.min.js';s.onload=()=>{pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js';res()};s.onerror=()=>{pdfP=null;rej(new Error('pdf'))};document.head.appendChild(s)}))}
 function pdfRows(items){
   const clean=items.map(it=>({s:String(it.s||'').replace(/[\u200e\u200f\u202a-\u202e]/g,'').trim(),x:it.x,y:it.y,w:it.w||0})).filter(it=>it.s);
   const sorted=[...clean].sort((a,b)=>b.y-a.y||b.x-a.x),lines=[];
@@ -96,7 +96,7 @@ function pdfRows(items){
   return out.length?[['תאריך','תיאור','סכום'],...out]:null;
 }
 async function pdfToAoa(buf){
-  const pdf=await pdfjsLib.getDocument({data:new Uint8Array(buf)}).promise;
+  const pdf=await pdfjsLib.getDocument({data:new Uint8Array(buf),isEvalSupported:false,enableXfa:false}).promise;
   const items=[];
   for(let p=1;p<=pdf.numPages;p++){
     const tc=await (await pdf.getPage(p)).getTextContent();

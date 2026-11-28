@@ -39,8 +39,6 @@ const ACT={
   'push-off':async()=>{if(!(await ask('לכבות את ההתראות?','המכשיר הזה יפסיק לקבל התראות. אפשר להפעיל שוב בכל רגע.','כבה')))return;await PUSH.disable();renderSync();toast('ההתראות כבויות במכשיר הזה')},
   'push-test':async b=>{b.disabled=true;try{const r=await Sync.call({action:'push-test',dev:ui.dev});toast(r.ok?'נשלחה התראת בדיקה. היא אמורה להגיע תוך כמה שניות':'לא הצלחתי לשלוח. נסה לכבות ולהפעיל מחדש')}catch(e){toast(errText(e))}b.disabled=false},
   bulktag:()=>openBulkTag(ui.tagF),
-  'weekly-save':b=>weeklySave(false,b),
-  'weekly-test':b=>weeklySave(true,b),
   'imp-go':doImport,
   'imp-cancel':()=>{IMP.aoa=[];IMP.parsed=null;IMP.smart=null;$('#impFile').value='';renderImport()}
 };

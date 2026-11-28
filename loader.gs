@@ -6,7 +6,7 @@
  * ואין צורך להעתיק ולפרסם מחדש בכל עדכון.
  *
  * חשוב לדעת: מי שיכול לשנות את הקובץ במאגר (enoshc/kesef) יכול להריץ קוד בחשבון
- * הגוגל שלכם, עם אותן הרשאות שנתתם לסקריפט (הגיליון הזה ושליחת מיילים, בלי Drive).
+ * הגוגל שלכם, עם אותן הרשאות שנתתם לסקריפט (רק הגיליון הזה: בלי Drive ובלי מייל).
  * את ההרשאות ואת האתרים שהסקריפט מורשה לפנות אליהם נועלים בקובץ appsscript.json (ראו README).
  * השתמשו בזה רק אם אתם סומכים על מי שמנהל את המאגר. אפשר לחזור בכל רגע לקוד המלא.
  */
@@ -82,15 +82,16 @@ function K_(noFetch) {
   }
   if (!src) src = ksFromProps_();
   if (!ksValid_(src)) throw new Error('kesef: לא הצלחתי לטעון את הקוד מ־GitHub ואין עותק שמור');
-  K_.m = new Function(src + '\n;return {doGet: doGet, doPost: doPost, onEdit: onEdit, weeklyEmail: weeklyEmail, monthlyEmail: monthlyEmail, authorize: authorize, onOpen: typeof onOpen === "function" ? onOpen : null, kesefConnect: typeof kesefConnect === "function" ? kesefConnect : null};')();
+  K_.m = new Function(src + '\n;return {doGet: doGet, doPost: doPost, onEdit: onEdit, weeklyPush: weeklyPush, monthlyPush: monthlyPush, ibDaily: ibDaily, authorize: authorize, onOpen: typeof onOpen === "function" ? onOpen : null, kesefConnect: typeof kesefConnect === "function" ? kesefConnect : null};')();
   return K_.m;
 }
 
 function doGet(e) { return K_().doGet(e); }
 function doPost(e) { return K_().doPost(e); }
 function onEdit(e) { try { return K_(true).onEdit(e); } catch (err) {} }
-function weeklyEmail() { return K_().weeklyEmail(); }
-function monthlyEmail() { return K_().monthlyEmail(); }
+function weeklyPush() { return K_().weeklyPush(); }
+function monthlyPush() { return K_().monthlyPush(); }
+function ibDaily() { return K_().ibDaily(); }
 function onOpen(e) { try { var m = K_(true); if (m.onOpen) m.onOpen(e); } catch (err) {} }
 function kesefConnect() { var m = K_(); if (m.kesefConnect) return m.kesefConnect(); }
 

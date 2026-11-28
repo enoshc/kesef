@@ -9,7 +9,7 @@ var CFG = 'הגדרות';
 var H = ['תאריך', 'סוג', 'סכום', 'קטגוריה', 'תיאור', 'קבלה', 'נמחק', 'id', 'catId', 'img', 'u', 's', 'הערה', 'תגיות', 'x'];
 var C = {d: 0, t: 1, a: 2, cn: 3, n: 4, rc: 5, del: 6, id: 7, c: 8, img: 9, u: 10, s: 11, note: 12, tags: 13, x: 14};
 var TECH = C.s - C.id + 1;
-var VERSION = 17;
+var VERSION = 18;
 var AUTO_ = function () { return typeof KESEF_AUTO !== 'undefined' && !!KESEF_AUTO; };
 var DEVS = 'מכשירים';
 var DH = ['dev', 'name', 'endpoint', 'pub', 'prefs', 'tokens', 'queue', 'updated'];
@@ -60,7 +60,6 @@ function doPost(e) {
     if (req.action === 'view-key') return out_(tokenOf_('VKEY', req.rotate, 32));
     if (req.action === 'widget-token') return out_(tokenOf_('WTOK', req.rotate, 24));
     if (req.action === 'reload') { if (typeof KESEF_RELOAD === 'function') KESEF_RELOAD(); return out_({ok: true, v: VERSION, auto: AUTO_()}); }
-    if (req.action === 'weekly') return out_(weekly_(req));
     if (req.action === 'push-reg') return out_(pushReg_(req));
     if (req.action === 'push-prefs') return out_(pushPrefs_(req));
     if (req.action === 'push-unreg') { removeDev_(String(req.dev || '')); return out_({ok: true, v: VERSION}); }
@@ -241,7 +240,7 @@ function toRow_(t, now, imgs) {
   var img = String(t.img || '');
   return {
     vals: [date, t.t === 'inc' ? 'הכנסה' : 'הוצאה', Math.abs(+t.a || 0), safe_(t.cn), safe_(t.n), '', t.del ? 'כן' : '',
-      String(t.id), String(t.c || ''), img, +t.u || now, now, safe_(String(t.note || '').slice(0, 500)),
+      safe_(String(t.id)), safe_(String(t.c || '')), safe_(img), +t.u || now, now, safe_(String(t.note || '').slice(0, 500)),
       safe_((Array.isArray(t.tags) ? t.tags : []).map(String).join(', ').slice(0, 300)), cleanX_(t.x)],
     f: ''
   };
@@ -489,102 +488,19 @@ function kesefConnect() {
 
 /** מריצים את הפונקציה הזו פעם אחת מהעורך (Run) כדי לאשר שליחת מיילים ותזמון. */
 function authorize() {
-  MailApp.getRemainingDailyQuota();
   ScriptApp.getProjectTriggers();
   UrlFetchApp.getRequest('https://web.push.apple.com/');
   return 'ok';
-}
-
-function weekly_(req) {
-  var props = PropertiesService.getScriptProperties();
-  var emails = (req.emails || []).map(String).map(function (e) { return e.trim(); })
-    .filter(function (e) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e); }).slice(0, 5);
-  var app = /^https:\/\//.test(String(req.app || '')) ? String(req.app) : '';
-  var freq = ['week', 'month', 'both'].indexOf(req.freq) >= 0 ? req.freq : 'week';
-  var mday = Math.min(28, Math.max(1, Math.round(+req.mday || 11)));
-  props.setProperty('WEEKLY', JSON.stringify({emails: emails, on: !!req.on, app: app, freq: freq, mday: mday}));
-  ScriptApp.getProjectTriggers().forEach(function (t) {
-    var f = t.getHandlerFunction();
-    if (f === 'weeklyEmail' || f === 'monthlyEmail') ScriptApp.deleteTrigger(t);
-  });
-  if (req.on && emails.length) {
-    if (freq !== 'month') ScriptApp.newTrigger('weeklyEmail').timeBased().onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(8).inTimezone('Asia/Jerusalem').create();
-    if (freq !== 'week') ScriptApp.newTrigger('monthlyEmail').timeBased().onMonthDay(mday).atHour(8).inTimezone('Asia/Jerusalem').create();
-  }
-  var sent = false;
-  if (req.test && emails.length) {
-    if (freq !== 'week') monthlyEmail(); else weeklyEmail();
-    sent = true;
-  }
-  return {ok: true, v: VERSION, emails: emails, on: !!req.on && emails.length > 0, freq: freq, mday: mday, sent: sent};
 }
 
 function money_(x) {
   var n = Math.round(Math.abs(x)), s = String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   return (x < 0 ? '−' : '') + '₪' + s;
 }
-function h_(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
-
-function weeklyEmail() {
-  var w = {};
-  try { w = JSON.parse(PropertiesService.getScriptProperties().getProperty('WEEKLY') || '{}'); } catch (e) {}
-  if (!w.emails || !w.emails.length) return;
-  var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName(TX), tz = 'Asia/Jerusalem';
-  var n = sh ? Math.max(0, sh.getLastRow() - 1) : 0;
-  var data = n ? sh.getRange(2, 1, n, H.length).getValues() : [];
-  var tx = data.filter(function (v) { return v[C.id]; }).map(function (v) { return fromRow_(v, tz); }).filter(function (t) { return t.d && !t.del; });
-  var cfg = {};
-  try { cfg = JSON.parse(ss.getSheetByName(CFG).getRange('A2').getValue() || '{}'); } catch (e) {}
-  var cats = cfg.cats || [], byId = {};
-  cats.forEach(function (c) { byId[c.id] = c; });
-  var catOf = function (t) { return byId[t.c] || cats.filter(function (c) { return c.name === t.cn; })[0] || null; };
-  var now = new Date(), today = Utilities.formatDate(now, tz, 'yyyy-MM-dd'), ym = today.slice(0, 7);
-  var from = Utilities.formatDate(new Date(now.getTime() - 7 * 864e5), tz, 'yyyy-MM-dd');
-  var sumF = function (arr, f) { return arr.reduce(function (s, t) { return s + f(t, catOf(t)); }, 0); };
-  var week = tx.filter(function (t) { return t.d > from && t.d <= today; });
-  var month = tx.filter(function (t) { return t.d.slice(0, 7) === ym && t.d <= today; });
-  var wSpend = sumF(week, expA_);
-  var mInc = sumF(month, incA_);
-  var mSpend = sumF(month, expA_);
-  var mSav = sumF(month, savA_);
-  var sal = sumF(month.filter(function (t) { var c = catOf(t); return c && c.sal; }), incA_);
-  var byc = {};
-  week.forEach(function (t) { var v = expA_(t, catOf(t)); if (!v) return; var c = catOf(t), k = c ? c.name : (t.cn || 'שונות'); byc[k] = (byc[k] || 0) + v; });
-  var top = Object.keys(byc).filter(function (k) { return byc[k] > 0; }).sort(function (a, b) { return byc[b] - byc[a]; }).slice(0, 5);
-  var ap = (+cfg.alertPct || 80) / 100, alerts = [];
-  cats.forEach(function (c) {
-    if (c.k !== 'exp' || c.sav || c.int) return;
-    var b = budOf_(c, sal, cfg); if (!b) return;
-    var s = month.reduce(function (acc, t) { var cc = catOf(t); return cc && cc.id === c.id ? acc + signed_(t) : acc; }, 0);
-    if (s / b >= ap) alerts.push({name: c.name, s: s, b: b, r: s / b});
-  });
-  alerts.sort(function (a, b) { return b.r - a.r; });
-  var name = cfg.name || 'הכסף שלי', goal = goalFor_(cats, sal, cfg), net = mInc - mSpend - mSav;
-  var row = function (a, b, col) { return '<tr><td style="padding:6px 0;border-bottom:1px solid #e3efe8">' + a + '</td><td style="padding:6px 0;border-bottom:1px solid #e3efe8;text-align:left;font-weight:bold;' + (col ? 'color:' + col : '') + '">' + b + '</td></tr>'; };
-  var html = '<div dir="rtl" style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:auto;color:#0b0b10">' +
-    '<div style="background:#00a862;padding:20px 22px;border-radius:14px 14px 0 0"><div style="font-size:15px">' + h_(name) + '</div>' +
-    '<div style="font-size:28px;font-weight:bold;margin-top:6px">השבוע הוצאתם ' + money_(wSpend) + '</div>' +
-    '<div style="font-size:15px;margin-top:4px">' + (week.length ? week.length + ' תנועות בשבעה הימים האחרונים' : 'לא נרשמו תנועות השבוע') + '</div></div>' +
-    '<div style="border:1px solid #d5e4dc;border-top:0;border-radius:0 0 14px 14px;padding:18px 22px">' +
-    '<h3 style="margin:0 0 6px">החודש עד היום</h3><table style="width:100%;border-collapse:collapse;font-size:15px">' +
-    row('הכנסות', money_(mInc), '#00804f') + row('הוצאות', money_(mSpend)) + row('הופרש לחיסכון', money_(mSav) + (goal ? ' מתוך ' + money_(goal) : '')) +
-    row(net >= 0 ? 'נשארו' : 'חריגה', money_(Math.abs(net)), net >= 0 ? '#00804f' : '#d1303a') + '</table>' +
-    (top.length ? '<h3 style="margin:18px 0 6px">על מה הלך הכסף השבוע</h3><table style="width:100%;border-collapse:collapse;font-size:15px">' + top.map(function (k) { return row(h_(k), money_(byc[k])); }).join('') + '</table>' : '') +
-    (alerts.length ? '<h3 style="margin:18px 0 6px">שימו לב</h3>' + alerts.map(function (a) {
-      return '<div style="padding:6px 0;color:' + (a.r > 1 ? '#d1303a' : '#a15c00') + '">' + h_(a.name) + ': ' + (a.r > 1 ? 'חריגה של ' + money_(a.s - a.b) : 'ניצלתם ' + Math.round(a.r * 100) + '% מהתקציב') + '</div>';
-    }).join('') : '') +
-    (w.app ? '<p style="margin:20px 0 0"><a href="' + h_(w.app) + '" style="background:#0b0b10;color:#fff;text-decoration:none;padding:10px 18px;border-radius:999px;display:inline-block">לפתיחת האפליקציה</a></p>' : '') +
-    '<p style="color:#56615b;font-size:12px;margin-top:18px">נשלח מהגיליון "' + h_(ss.getName()) + '" שלכם. כדי להפסיק: באפליקציה, סנכרון משותף, סיכום שבועי.</p></div></div>';
-  MailApp.sendEmail({to: w.emails.join(','), subject: name + ': סיכום שבועי', htmlBody: html, name: name});
-}
-
 var MONTHS_ = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
 
-/** סיכום של החודש הקודם, נשלח ביום שנבחר בכל חודש (ברירת מחדל: 11). */
-function monthlyEmail() {
-  var w = {};
-  try { w = JSON.parse(PropertiesService.getScriptProperties().getProperty('WEEKLY') || '{}'); } catch (e) {}
-  if (!w.emails || !w.emails.length) return;
+/* ---------- סיכום שבועי וחודשי בהתראת Push (במקום מייל) ---------- */
+function sumData_() {
   var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName(TX), tz = 'Asia/Jerusalem';
   var n = sh ? Math.max(0, sh.getLastRow() - 1) : 0;
   var data = n ? sh.getRange(2, 1, n, H.length).getValues() : [];
@@ -595,44 +511,41 @@ function monthlyEmail() {
   cats.forEach(function (c) { byId[c.id] = c; });
   var catOf = function (t) { return byId[t.c] || cats.filter(function (c) { return c.name === t.cn; })[0] || null; };
   var sumF = function (arr, f) { return arr.reduce(function (s, t) { return s + f(t, catOf(t)); }, 0); };
-  var now = new Date(), y = +Utilities.formatDate(now, tz, 'yyyy'), m = +Utilities.formatDate(now, tz, 'M') - 1;
-  var py = m === 0 ? y - 1 : y, pm = m === 0 ? 11 : m - 1;
-  var ym = py + '-' + pad_(pm + 1), py2 = pm === 0 ? py - 1 : py, pm2 = pm === 0 ? 11 : pm - 1, ym2 = py2 + '-' + pad_(pm2 + 1);
-  var month = tx.filter(function (t) { return t.d.slice(0, 7) === ym; });
-  var prev = tx.filter(function (t) { return t.d.slice(0, 7) === ym2; });
-  var inc = sumF(month, incA_);
-  var spend = sumF(month, expA_);
-  var sav = sumF(month, savA_);
-  var pSpend = sumF(prev, expA_);
-  var sal = sumF(month.filter(function (t) { var c = catOf(t); return c && c.sal; }), incA_);
-  var net = inc - spend - sav, goal = goalFor_(cats, sal, cfg), name = cfg.name || 'הכסף שלי', mn = MONTHS_[pm];
-  var byc = {};
-  month.forEach(function (t) { var v = expA_(t, catOf(t)); if (!v) return; var c = catOf(t), k = c ? c.id || c.name : (t.cn || 'שונות'); byc[k] = (byc[k] || 0) + v; });
-  var rows = Object.keys(byc).filter(function (k) { return byc[k] > 0; }).sort(function (a, b) { return byc[b] - byc[a]; }).slice(0, 8).map(function (k) {
-    var c = byId[k], b = c ? budOf_(c, sal, cfg) : 0, s = byc[k];
-    return {name: c ? c.name : k, s: s, b: b, over: b && s > b};
+  var salOf = function (arr) { return sumF(arr.filter(function (t) { var c = catOf(t); return c && c.sal; }), incA_); };
+  return {tx: tx, cfg: cfg, cats: cats, catOf: catOf, sumF: sumF, salOf: salOf, tz: tz};
+}
+
+/** כל יום ראשון ב־8:00: כמה הוצאתם השבוע וכמה נשאר החודש. */
+function weeklyPush() {
+  var D = sumData_(), now = new Date(), today = Utilities.formatDate(now, D.tz, 'yyyy-MM-dd'), ym = today.slice(0, 7);
+  var from = Utilities.formatDate(new Date(now.getTime() - 7 * 864e5), D.tz, 'yyyy-MM-dd');
+  var week = D.tx.filter(function (t) { return t.d > from && t.d <= today; });
+  var month = D.tx.filter(function (t) { return t.d.slice(0, 7) === ym && t.d <= today; });
+  var net = D.sumF(month, incA_) - D.sumF(month, expA_) - D.sumF(month, savA_);
+  var body = 'השבוע הוצאתם ' + money_(D.sumF(week, expA_)) + '. ' + (net >= 0 ? 'נשארו החודש ' + money_(net) + '.' : 'החודש אתם בחריגה של ' + money_(-net) + '.');
+  pushAll_([{type: 'week', all: true, title: (D.cfg.name || 'הכסף שלי') + ': סיכום שבועי', body: body}], '', Date.now());
+}
+
+/** ב־11 לכל חודש ב־8:00 (יום אחרי חיוב האשראי): סיכום החודש הקודם. */
+function monthlyPush() {
+  var D = sumData_(), now = new Date(), y = +Utilities.formatDate(now, D.tz, 'yyyy'), m = +Utilities.formatDate(now, D.tz, 'M') - 1;
+  var py = m === 0 ? y - 1 : y, pm = m === 0 ? 11 : m - 1, ym = py + '-' + pad_(pm + 1);
+  var month = D.tx.filter(function (t) { return t.d.slice(0, 7) === ym; });
+  var inc = D.sumF(month, incA_), spend = D.sumF(month, expA_), sav = D.sumF(month, savA_), net = inc - spend - sav;
+  var goal = goalFor_(D.cats, D.salOf(month), D.cfg);
+  var body = (net >= 0 ? 'נשארו ' + money_(net) : 'חריגה של ' + money_(-net)) + '. הכנסות ' + money_(inc) + ', הוצאות ' + money_(spend) +
+    ', חיסכון ' + money_(sav) + (goal ? (sav >= goal ? ' (עמדתם ביעד)' : ' מתוך ' + money_(goal)) : '') + '.';
+  pushAll_([{type: 'month', all: true, title: (D.cfg.name || 'הכסף שלי') + ': סיכום ' + MONTHS_[pm], body: body}], '', Date.now());
+}
+
+function sumEnsure_() {
+  var have = {};
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    var f = t.getHandlerFunction();
+    if (f === 'weeklyEmail' || f === 'monthlyEmail') ScriptApp.deleteTrigger(t); else have[f] = 1;
   });
-  var big = month.filter(function (t) { return expA_(t, catOf(t)) > 0; }).sort(function (a, b) { return b.a - a.a; }).slice(0, 5);
-  var ch = pSpend ? Math.round((spend - pSpend) / pSpend * 100) : null;
-  var td = 'padding:7px 0;border-bottom:1px solid #e3efe8';
-  var row = function (a, b, col) { return '<tr><td style="' + td + '">' + a + '</td><td style="' + td + ';text-align:left;font-weight:bold;' + (col ? 'color:' + col : '') + '">' + b + '</td></tr>'; };
-  var html = '<div dir="rtl" style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:auto;color:#0b0b10">' +
-    '<div style="background:#00a862;padding:20px 22px;border-radius:14px 14px 0 0"><div style="font-size:15px">' + h_(name) + ', סיכום ' + mn + ' ' + py + '</div>' +
-    '<div style="font-size:28px;font-weight:bold;margin-top:6px">' + (net >= 0 ? 'נשארו לכם ' + money_(net) : 'חרגתם ב־' + money_(-net)) + '</div>' +
-    '<div style="font-size:15px;margin-top:4px">הוצאתם ' + money_(spend) + (ch === null ? '' : ', ' + Math.abs(ch) + '% ' + (ch > 0 ? 'יותר' : 'פחות') + ' מ' + MONTHS_[pm2]) + '</div></div>' +
-    '<div style="border:1px solid #d5e4dc;border-top:0;border-radius:0 0 14px 14px;padding:18px 22px">' +
-    '<table style="width:100%;border-collapse:collapse;font-size:15px">' +
-    row('הכנסות', money_(inc), '#00804f') + row('הוצאות', money_(spend)) +
-    row('הופרש לחיסכון', money_(sav) + (goal ? (sav >= goal ? ' (עמדתם ביעד)' : ' מתוך ' + money_(goal)) : ''), goal && sav >= goal ? '#00804f' : '') + '</table>' +
-    (rows.length ? '<h3 style="margin:18px 0 6px">לפי קטגוריה</h3><table style="width:100%;border-collapse:collapse;font-size:15px">' + rows.map(function (r) {
-      return row(h_(r.name) + (r.b ? ' <span style="color:#56615b;font-size:13px">מתוך ' + money_(r.b) + '</span>' : ''), money_(r.s), r.over ? '#d1303a' : '');
-    }).join('') + '</table>' : '') +
-    (big.length ? '<h3 style="margin:18px 0 6px">ההוצאות הגדולות</h3><table style="width:100%;border-collapse:collapse;font-size:15px">' + big.map(function (t) {
-      return row(h_(t.n || t.cn) + ' <span style="color:#56615b;font-size:13px">' + t.d.slice(8) + '/' + t.d.slice(5, 7) + '</span>', money_(t.a));
-    }).join('') + '</table>' : '') +
-    (w.app ? '<p style="margin:20px 0 0"><a href="' + h_(w.app) + '" style="background:#0b0b10;color:#fff;text-decoration:none;padding:10px 18px;border-radius:999px;display:inline-block">לפתיחת האפליקציה</a></p>' : '') +
-    '<p style="color:#56615b;font-size:12px;margin-top:18px">נשלח מהגיליון "' + h_(ss.getName()) + '" שלכם. כדי לשנות או להפסיק: באפליקציה, סנכרון משותף, סיכום במייל.</p></div></div>';
-  MailApp.sendEmail({to: w.emails.join(','), subject: name + ': סיכום ' + mn, htmlBody: html, name: name});
+  if (!have.weeklyPush) ScriptApp.newTrigger('weeklyPush').timeBased().onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(8).inTimezone('Asia/Jerusalem').create();
+  if (!have.monthlyPush) ScriptApp.newTrigger('monthlyPush').timeBased().onMonthDay(11).atHour(8).inTimezone('Asia/Jerusalem').create();
 }
 
 /* ---------- התראות בטלפון ---------- */
@@ -653,7 +566,7 @@ function devs_() {
 }
 function saveDev_(o) {
   var sh = devSheet_();
-  var row = [o.dev, o.name || '', o.endpoint || '', o.pub || '', JSON.stringify(o.prefs || {}), JSON.stringify(o.tokens || []), JSON.stringify((o.queue || []).slice(-20)), Date.now()];
+  var row = [o.dev, safe_(o.name || ''), o.endpoint || '', o.pub || '', JSON.stringify(o.prefs || {}), JSON.stringify(o.tokens || []), JSON.stringify((o.queue || []).slice(-20)), Date.now()];
   if (o.row) sh.getRange(o.row, 1, 1, DH.length).setValues([row]);
   else { sh.getRange(sh.getLastRow() + 1, 1, 1, DH.length).setValues([row]); o.row = sh.getLastRow(); }
 }
@@ -667,7 +580,7 @@ function findDev_(dev) { return devs_().filter(function (x) { return x.dev === d
 function okEndpoint_(u) {
   return /^https:\/\/([a-z0-9-]+\.)*(push\.apple\.com|fcm\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com)\//i.test(String(u || ''));
 }
-function cleanPrefs_(p) { p = p || {}; return {tx: p.tx !== false, msg: p.msg !== false, budget: p.budget !== false, rec: p.rec !== false, bank: p.bank !== false}; }
+function cleanPrefs_(p) { p = p || {}; return {tx: p.tx !== false, msg: p.msg !== false, budget: p.budget !== false, rec: p.rec !== false, bank: p.bank !== false, week: p.week === true, month: p.month !== false}; }
 function pushReg_(req) {
   var dev = String(req.dev || '').replace(/[^a-z0-9]/gi, '').slice(0, 20);
   if (!dev || !okEndpoint_(req.endpoint) || !/^[A-Za-z0-9_-]{80,100}$/.test(String(req.pub || ''))) return {ok: false, err: 'push'};
@@ -676,6 +589,7 @@ function pushReg_(req) {
   var d = findDev_(dev) || {dev: dev, queue: []};
   d.name = String(req.name || '').slice(0, 30); d.endpoint = String(req.endpoint); d.pub = String(req.pub); d.tokens = tokens; d.prefs = cleanPrefs_(req.prefs);
   saveDev_(d);
+  try { sumEnsure_(); } catch (e) {}
   return {ok: true, v: VERSION};
 }
 function pushPrefs_(req) {
@@ -1161,15 +1075,18 @@ function summary_(w) {
     inc: Math.round(inc), spend: Math.round(spend), sav: Math.round(sav), goal: goalFor_(cats, sal, cfg), cats: rows, review: rv, ts: Date.now()};
 }
 
-/** ניקוי חד־פעמי של מה שנשאר מבינאנס ומתמונות שנשמרו ב־Drive בגרסאות קודמות. */
+/** ניקוי חד־פעמי של מה שנשאר מגרסאות קודמות: בינאנס, תמונות ב־Drive וסיכום במייל. */
 function cleanupOld_() {
   var p = PropertiesService.getScriptProperties();
-  if (p.getProperty('CLEAN17')) return;
-  ['BNKEY', 'BNSEC', 'BNNAV'].forEach(function (k) { p.deleteProperty(k); });
+  if (p.getProperty('CLEAN18')) return;
+  ['BNKEY', 'BNSEC', 'BNNAV', 'WEEKLY', 'CLEAN17'].forEach(function (k) { p.deleteProperty(k); });
   var all = p.getKeys();
   for (var i = 0; i < all.length; i++) if (all[i].indexOf('img_') === 0) p.deleteProperty(all[i]);
   try {
-    ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'bnDaily') ScriptApp.deleteTrigger(t); });
+    ScriptApp.getProjectTriggers().forEach(function (t) {
+      if (['bnDaily', 'weeklyEmail', 'monthlyEmail'].indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t);
+    });
+    if (devs_().length) sumEnsure_();
   } catch (e) {}
-  p.setProperty('CLEAN17', '1');
+  p.setProperty('CLEAN18', '1');
 }

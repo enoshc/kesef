@@ -103,12 +103,12 @@ const LS='kesef-li-v1',LSY='kesef-sync-v1',LSU='kesef-ui-v1';
 let S=blank(),sample=false,hist=[];
 let SY={on:false,url:'',key:'',since:0,dirty:[],idirty:[],cfgDirty:false,last:0,err:'',sheet:'',sv:0};
 const wide=matchMedia('(min-width:900px)').matches;
-const ui={view:'home',cur:nowYm,scope:'month',typeF:'all',catF:'',tagF:'',q:'',sortK:'d',sortD:-1,mode:wide?'grid':'list',me:'',dev:'',read:0,ss:{int:8,idle:0,info:true},bg:{mode:'hero',int:10},push:{on:false,cov:0,prefs:{tx:true,msg:true,budget:true,rec:true,bank:true}}};
+const ui={view:'home',cur:nowYm,scope:'month',typeF:'all',catF:'',tagF:'',q:'',sortK:'d',sortD:-1,mode:wide?'grid':'list',me:'',dev:'',read:0,ss:{int:8,idle:0,info:true},bg:{mode:'hero',int:10},push:{on:false,cov:0,prefs:{tx:true,msg:true,budget:true,rec:true,bank:true,week:false,month:true}}};
 function load(){
   let raw=null;try{raw=localStorage.getItem(LS)}catch{}
   if(raw){try{S=norm(JSON.parse(raw));sample=false}catch{S=norm(sampleData());sample=true}}else{S=norm(sampleData());sample=true}
   try{const y=JSON.parse(localStorage.getItem(LSY)||'null');if(y&&typeof y==='object')SY={...SY,...y,dirty:Array.isArray(y.dirty)?y.dirty:[],idirty:Array.isArray(y.idirty)?y.idirty:[]}}catch{}
-  try{const u=JSON.parse(localStorage.getItem(LSU)||'null');if(u){if(u.mode==='list'||u.mode==='grid')ui.mode=u.mode;ui.me=String(u.me||'').slice(0,40);ui.dev=String(u.dev||'');ui.read=+u.read||0;if(u.ss)ui.ss={int:clamp(+u.ss.int||8,3,120),idle:clamp(+u.ss.idle||0,0,60),info:u.ss.info!==false};if(u.push&&typeof u.push==='object')ui.push={on:!!u.push.on,cov:+u.push.cov||0,prefs:{tx:u.push.prefs?.tx!==false,msg:u.push.prefs?.msg!==false,budget:u.push.prefs?.budget!==false,rec:u.push.prefs?.rec!==false,bank:u.push.prefs?.bank!==false}};if(u.bg)ui.bg={mode:['hero','app','off'].includes(u.bg.mode)?u.bg.mode:'hero',int:clamp(+u.bg.int||10,3,300)}}}catch{}
+  try{const u=JSON.parse(localStorage.getItem(LSU)||'null');if(u){if(u.mode==='list'||u.mode==='grid')ui.mode=u.mode;ui.me=String(u.me||'').slice(0,40);ui.dev=String(u.dev||'');ui.read=+u.read||0;if(u.ss)ui.ss={int:clamp(+u.ss.int||8,3,120),idle:clamp(+u.ss.idle||0,0,60),info:u.ss.info!==false};if(u.push&&typeof u.push==='object')ui.push={on:!!u.push.on,cov:+u.push.cov||0,prefs:{tx:u.push.prefs?.tx!==false,msg:u.push.prefs?.msg!==false,budget:u.push.prefs?.budget!==false,rec:u.push.prefs?.rec!==false,bank:u.push.prefs?.bank!==false,week:u.push.prefs?.week===true,month:u.push.prefs?.month!==false}};if(u.bg)ui.bg={mode:['hero','app','off'].includes(u.bg.mode)?u.bg.mode:'hero',int:clamp(+u.bg.int||10,3,300)}}}catch{}
   if(!/^[a-z0-9]{8,}$/.test(ui.dev))ui.dev=rid(10);
   try{const ib=JSON.parse(localStorage.getItem('kesef-ib')||'null');if(ib&&isFinite(+ib.v))S.ib=normIb(ib)}catch{}
   try{localStorage.removeItem('kesef-bn')}catch{}
@@ -361,7 +361,7 @@ const GCONNECT={
   id(){try{return localStorage.getItem('kesef-gclient')||GCLIENT}catch{return GCLIENT}},
   lib(){if(window.google?.accounts?.oauth2)return Promise.resolve();return new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=()=>res();s.onerror=()=>rej(new Error('lib'));document.head.appendChild(s)})},
   touch(){const ua=navigator.userAgent||'';return /iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1)||matchMedia('(display-mode: standalone)').matches||navigator.standalone},
-  redirect(){const back='https://enoshc.github.io/kesef/';const u=new URL('https://accounts.google.com/o/oauth2/v2/auth');u.searchParams.set('client_id',this.id());u.searchParams.set('redirect_uri',back);u.searchParams.set('response_type','token');u.searchParams.set('scope',GSCOPES);u.searchParams.set('include_granted_scopes','true');u.searchParams.set('state','kesef');location.assign(u.href)},
+  redirect(){const back='https://enoshc.github.io/kesef/';const u=new URL('https://accounts.google.com/o/oauth2/v2/auth');u.searchParams.set('client_id',this.id());u.searchParams.set('redirect_uri',back);u.searchParams.set('response_type','token');u.searchParams.set('scope',GSCOPES);u.searchParams.set('include_granted_scopes','true');const st=rid(24);try{sessionStorage.setItem('kesef-gstate',st)}catch{}u.searchParams.set('state',st);location.assign(u.href)},
   token(){const id=this.id();if(!id)return Promise.reject(new Error('noclient'));return new Promise((resolve,reject)=>{const tc=google.accounts.oauth2.initTokenClient({client_id:id,scope:GSCOPES,callback:r=>{if(r&&r.access_token)resolve(r.access_token);else reject(new Error(r&&r.error||'auth'))},error_callback:e=>reject(new Error(e&&e.type||'auth'))});tc.requestAccessToken({prompt:'consent'})})},
   async api(tok,url,body,method){let last;for(let i=0;i<3;i++){try{return await this.apiOnce(tok,url,body,method)}catch(e){last=e;if(e.message!=='net'&&e.message!=='scriptnet'&&e.message!=='sheetsnet')throw e;await new Promise(r=>setTimeout(r,500*(i+1)))}}throw last},
   tokOk(t){return typeof t==='string'&&t.length>20&&/^[\x21-\x7E]+$/.test(t)},
@@ -379,7 +379,7 @@ const GCONNECT={
       let pid=sessionStorage.getItem('kesef-gpid');
       if(!pid){const proj=await this.api(tok,'https://script.googleapis.com/v1/projects',{title:'הכסף שלי',parentId:sid});pid=proj.scriptId;sessionStorage.setItem('kesef-gpid',pid)}
       const code=await (await fetch('apps-script.gs',{cache:'no-store'})).text();
-      const manifest={"timeZone":"Asia/Jerusalem","runtimeVersion":"V8","exceptionLogging":"STACKDRIVER","oauthScopes":["https://www.googleapis.com/auth/spreadsheets.currentonly","https://www.googleapis.com/auth/script.container.ui","https://www.googleapis.com/auth/script.scriptapp","https://www.googleapis.com/auth/script.send_mail","https://www.googleapis.com/auth/script.external_request"],"urlFetchWhitelist":["https://raw.githubusercontent.com/enoshc/kesef/","https://*.push.apple.com/","https://fcm.googleapis.com/","https://*.push.services.mozilla.com/","https://*.notify.windows.com/","https://*.interactivebrokers.com/AccountManagement/","https://boi.org.il/PublicApi/"],"webapp":{"executeAs":"USER_DEPLOYING","access":"ANYONE_ANONYMOUS"}};
+      const manifest={"timeZone":"Asia/Jerusalem","runtimeVersion":"V8","exceptionLogging":"STACKDRIVER","oauthScopes":["https://www.googleapis.com/auth/spreadsheets.currentonly","https://www.googleapis.com/auth/script.container.ui","https://www.googleapis.com/auth/script.scriptapp","https://www.googleapis.com/auth/script.external_request"],"urlFetchWhitelist":["https://raw.githubusercontent.com/enoshc/kesef/","https://*.push.apple.com/","https://fcm.googleapis.com/","https://*.push.services.mozilla.com/","https://*.notify.windows.com/","https://*.interactivebrokers.com/AccountManagement/","https://boi.org.il/PublicApi/"],"webapp":{"executeAs":"USER_DEPLOYING","access":"ANYONE_ANONYMOUS"}};
       await this.api(tok,'https://script.googleapis.com/v1/projects/'+pid+'/content',{files:[{name:'appsscript',type:'JSON',source:JSON.stringify(manifest)},{name:'Code',type:'SERVER_JS',source:code}]},'PUT');
       const ver=await this.api(tok,'https://script.googleapis.com/v1/projects/'+pid+'/versions',{description:'kesef'});
       const dep=await this.api(tok,'https://script.googleapis.com/v1/projects/'+pid+'/deployments',{versionNumber:ver.versionNumber,manifestFileName:'appsscript',description:'הכסף שלי'});
@@ -434,7 +434,7 @@ async function dl(name,blob){
   const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return true;
 }
 let xlsxP=null;
-function loadXLSX(){if(window.XLSX)return Promise.resolve();return xlsxP||(xlsxP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=()=>res();s.onerror=()=>{xlsxP=null;rej(new Error('xlsx'))};document.head.appendChild(s)}))}
+function loadXLSX(){if(window.XLSX)return Promise.resolve();return xlsxP||(xlsxP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='vendor/xlsx.full.min.js';s.onload=()=>res();s.onerror=()=>{xlsxP=null;rej(new Error('xlsx'))};document.head.appendChild(s)}))}
 
 /* ---------- chrome: drawer, router, status ---------- */
 const TITLES={home:'סקירה',tx:'תנועות',budget:'תקציב',reports:'דוחות',bank:'בנק וכרטיס',docs:'קבלות ללקוחות',settings:'הגדרות',msgs:'הודעות',album:'תמונות ורקע',import:'ייבוא מאקסל ושיטס',sync:'סנכרון משותף',backup:'גיבוי וייצוא',profile:'פרופיל והתקנה'};
@@ -733,7 +733,7 @@ ${syncStatusHtml()}
 <p class="hint">כל שינוי שאתה עושה נשלח לגיליון, והאפליקציה בודקת עדכונים מהמכשירים האחרים כל 20 שניות. אפשר גם לערוך ישירות בגיליון, והשינויים יגיעו לאפליקציה.</p>
 <div class="btnrow"><button class="btn solid" data-act="sync-now">סנכרן עכשיו</button>${SY.sheet&&/^https:\/\//.test(SY.sheet)?`<a class="btn" href="${esc(SY.sheet)}" target="_blank" rel="noopener"><svg class="ic"><use href="#i-sheet"/></svg>פתח את הגיליון</a>`:''}</div></div>
 ${updCard()}
-${SY.ro?`<div class="card"><h2>צפייה בלבד</h2><p class="hint" style="margin:0">המכשיר הזה מחובר עם קוד לצפייה. רואים את כל התנועות, הדוחות והתקציב, אבל אי אפשר להוסיף או לשנות. כדי לערוך, בקש מבעל החשבון קוד הצטרפות מלא.</p></div>`:`<div class="card"><p class="hint" style="margin:0">התראות, סיכום במייל, חיובים שנכנסים לבד, סירי והוידג׳ט נמצאים ב<a href="#settings">הגדרות</a>.</p></div>
+${SY.ro?`<div class="card"><h2>צפייה בלבד</h2><p class="hint" style="margin:0">המכשיר הזה מחובר עם קוד לצפייה. רואים את כל התנועות, הדוחות והתקציב, אבל אי אפשר להוסיף או לשנות. כדי לערוך, בקש מבעל החשבון קוד הצטרפות מלא.</p></div>`:`<div class="card"><p class="hint" style="margin:0">התראות וסיכומים, חיובים שנכנסים לבד, סירי והוידג׳ט נמצאים ב<a href="#settings">הגדרות</a>.</p></div>
 ${partnerCard()}`}
 <div class="card"><h2>ניתוק</h2><p class="hint">המכשיר יפסיק לסנכרן. הגיליון והמכשירים האחרים ממשיכים כרגיל. אם חיברת את החשבון בשביל מישהו אחר, בחר "נתק ומחק", ולא יישאר אצלך כלום מהנתונים שלהם.</p><div class="btnrow"><button class="btn sm" data-act="disconnect">נתק והשאר את הנתונים</button><button class="btn danger sm" data-act="disconnect-wipe">נתק ומחק מהמכשיר</button></div></div>`;
     return;
@@ -813,7 +813,7 @@ function findHeader(){let best=0,score=0;IMP.aoa.slice(0,20).forEach((r,i)=>{con
 function loadSheet(){const ws=IMP.wb.Sheets[IMP.sheet];IMP.aoa=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:'',blankrows:false});findHeader();guessMap();parseImp();renderImport();}
 function ruleCat(n,kind){for(const [name,rx] of (kind==='inc'?IRULES:RULES))if(rx.test(n)){const c=S.cats.find(x=>x.k===kind&&x.name===name);if(c)return c.id}return ''}
 let pdfP=null;
-function loadPdf(){if(window.pdfjsLib)return Promise.resolve();return pdfP||(pdfP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';s.onload=()=>{pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';res()};s.onerror=()=>{pdfP=null;rej(new Error('pdf'))};document.head.appendChild(s)}))}
+function loadPdf(){if(window.pdfjsLib)return Promise.resolve();return pdfP||(pdfP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='vendor/pdf.min.js';s.onload=()=>{pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js';res()};s.onerror=()=>{pdfP=null;rej(new Error('pdf'))};document.head.appendChild(s)}))}
 function pdfRows(items){
   const clean=items.map(it=>({s:String(it.s||'').replace(/[\u200e\u200f\u202a-\u202e]/g,'').trim(),x:it.x,y:it.y,w:it.w||0})).filter(it=>it.s);
   const sorted=[...clean].sort((a,b)=>b.y-a.y||b.x-a.x),lines=[];
@@ -868,7 +868,7 @@ function pdfRows(items){
   return out.length?[['תאריך','תיאור','סכום'],...out]:null;
 }
 async function pdfToAoa(buf){
-  const pdf=await pdfjsLib.getDocument({data:new Uint8Array(buf)}).promise;
+  const pdf=await pdfjsLib.getDocument({data:new Uint8Array(buf),isEvalSupported:false,enableXfa:false}).promise;
   const items=[];
   for(let p=1;p<=pdf.numPages;p++){
     const tc=await (await pdf.getPage(p)).getTextContent();
@@ -1229,8 +1229,6 @@ const ACT={
   'push-off':async()=>{if(!(await ask('לכבות את ההתראות?','המכשיר הזה יפסיק לקבל התראות. אפשר להפעיל שוב בכל רגע.','כבה')))return;await PUSH.disable();renderSync();toast('ההתראות כבויות במכשיר הזה')},
   'push-test':async b=>{b.disabled=true;try{const r=await Sync.call({action:'push-test',dev:ui.dev});toast(r.ok?'נשלחה התראת בדיקה. היא אמורה להגיע תוך כמה שניות':'לא הצלחתי לשלוח. נסה לכבות ולהפעיל מחדש')}catch(e){toast(errText(e))}b.disabled=false},
   bulktag:()=>openBulkTag(ui.tagF),
-  'weekly-save':b=>weeklySave(false,b),
-  'weekly-test':b=>weeklySave(true,b),
   'imp-go':doImport,
   'imp-cancel':()=>{IMP.aoa=[];IMP.parsed=null;IMP.smart=null;$('#impFile').value='';renderImport()}
 };
@@ -1577,34 +1575,6 @@ function applyAllOffer(k){const c=S.rules[k],cc=cat(c);if(!cc)return null;const 
 $('#txC').addEventListener('change',()=>{chipTouched=true});
 $('#txN').addEventListener('input',()=>{if(chipTouched)return;const r=S.rules[mkey($('#txN').value)];if(r&&cat(r)){const inp=$(`#txC input[value="${CSS.escape(r)}"]`);if(inp)inp.checked=true}});
 
-/* ---------- weekly email ---------- */
-function weeklyCard(){
-  const w=S.weekly,old=SY.sv&&SY.sv<7,f=w.freq||'month',md=w.mday||11;
-  return `<div class="card"><h2><svg class="ic" style="vertical-align:-4px"><use href="#i-mail"/></svg> סיכום במייל</h2>
-<p class="hint">מייל קצר מהגיליון לשניכם. <b>חודשי:</b> ביום שתבחרו בכל חודש ב־8:00, סיכום החודש הקודם, כולל הכנסות, הוצאות, חיסכון מול היעד, קטגוריות מול התקציב וההוצאות הגדולות. <b>שבועי:</b> כל יום ראשון ב־8:00, מה הוצאתם השבוע ומה קרוב לחריגה.</p>
-${old?'<p class="hint bad">צריך קודם לעדכן את הסקריפט בגיליון (ההוראות למעלה).</p>':''}
-<label class="lbl" for="wFreq">כל כמה זמן</label>
-<select class="field" id="wFreq" style="margin-bottom:10px"><option value="month"${f==='month'?' selected':''}>כל חודש</option><option value="week"${f==='week'?' selected':''}>כל שבוע</option><option value="both"${f==='both'?' selected':''}>גם חודשי וגם שבועי</option></select>
-<label class="lbl" for="wDay">המייל החודשי נשלח ב־</label>
-<select class="field" id="wDay" style="margin-bottom:10px">${Array.from({length:28},(_,i)=>i+1).map(d=>`<option value="${d}"${d===md?' selected':''}>${d} לחודש${d===11?' (יום אחרי חיוב האשראי)':''}</option>`).join('')}</select>
-<label class="lbl" for="wEm">כתובות מייל, מופרדות בפסיק (עד 5)</label>
-<input class="field" id="wEm" type="email" multiple inputmode="email" placeholder="you@gmail.com, partner@gmail.com" value="${esc(w.emails.join(', '))}">
-<label class="chk"><input type="checkbox" id="wOn"${w.on?' checked':''}>לשלוח</label>
-<p class="err" id="wErr"></p>
-<div class="btnrow"><button class="btn solid sm" data-act="weekly-save"${old?' disabled':''}>שמור</button><button class="btn sm" data-act="weekly-test"${old?' disabled':''}>שלח דוגמה עכשיו</button></div></div>`;
-}
-async function weeklySave(test,btn){
-  const emails=$('#wEm').value.split(/[,\s;]+/).map(x=>x.trim()).filter(Boolean),on=$('#wOn').checked,freq=$('#wFreq').value,mday=+$('#wDay').value||11,er=$('#wErr');er.textContent='';
-  const bad=emails.filter(e=>!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e));if(bad.length){er.textContent='כתובת לא תקינה: '+bad[0];return}
-  if((on||test)&&!emails.length){er.textContent='צריך לפחות כתובת אחת.';return}
-  btn.disabled=true;const lbl=btn.textContent;btn.textContent=test?'שולח…':'שומר…';
-  try{const r=await Sync.call({action:'weekly',emails,on,test,freq,mday,app:APP_URL});
-    if(!r.ok){er.textContent=r.err==='action'?'הסקריפט בגיליון ישן. עדכן אותו לפי ההוראות למעלה.':r.err==='server'?'הסקריפט עוד לא קיבל הרשאה לשלוח מיילים. בעורך Apps Script בחר בפונקציה authorize, לחץ Run ואשר, ואז פרסם גרסה חדשה.':errText(new Error(r.err));}
-    else{const fr=r.freq||freq,md=r.mday||mday;change(()=>{S.weekly={emails:r.emails,on:r.on,freq:fr,mday:md}},{cfg:true,undo:false});toast(test?`נשלח מייל לדוגמה ל־${r.emails.join(', ')}`:r.on?(fr==='month'?`הסיכום יישלח ב־${md} לכל חודש ב־8:00`:fr==='week'?'הסיכום יישלח כל יום ראשון ב־8:00':`יישלח סיכום חודשי ב־${md} לחודש וסיכום שבועי בכל יום ראשון`):'הסיכום במייל כבוי');}
-  }catch(e){er.textContent=errText(e)}
-  btn.disabled=false;btn.textContent=lbl;
-}
-
 /* ---------- reports ---------- */
 function spendOf(m,cid){return cid?spent(m,cid):spendM(m)}
 function shiftDay(ymd,n){const [y,m,d]=ymd.split('-').map(Number);const dt=new Date(y,m-1,d+n);return `${dt.getFullYear()}-${p2(dt.getMonth()+1)}-${p2(dt.getDate())}`}
@@ -1765,7 +1735,7 @@ function pushCard(){
   else action=on?'<p class="okt" style="margin:4px 0 0">פעילות במכשיר הזה</p><div class="btnrow"><button class="btn sm" data-act="push-test">שלח התראת בדיקה</button><button class="btn danger sm" data-act="push-off">כבה את כל ההתראות</button></div>':'<div class="btnrow"><button class="btn solid sm" data-act="push-on">הפעל התראות במכשיר הזה</button></div>';
   return `<div class="card" id="pushCard"><h2><svg class="ic" style="vertical-align:-4px"><use href="#i-bell"/></svg> התראות בטלפון</h2>
 <p class="hint">התראות גם כשהאפליקציה סגורה. כל אחד בוחר אצלו מה לקבל, ואפשר לשנות או לכבות כאן בכל רגע.</p>
-${box('tx','כשהשותף מוסיף הוצאה או הכנסה')}${box('msg','הודעה חדשה')}${box('budget','קטגוריה מתקרבת לתקציב או חורגת ממנו')}${box('rec','הוצאה או הכנסה קבועה נכנסה')}${box('bank','חיוב או זיכוי שנקלט אוטומטית מהבנק או מהאשראי')}
+${box('tx','כשהשותף מוסיף הוצאה או הכנסה')}${box('msg','הודעה חדשה')}${box('budget','קטגוריה מתקרבת לתקציב או חורגת ממנו')}${box('rec','הוצאה או הכנסה קבועה נכנסה')}${box('bank','חיוב או זיכוי שנקלט אוטומטית מהבנק או מהאשראי')}${box('month','סיכום חודשי, ב־11 לחודש ב־8:00')}${box('week','סיכום שבועי, כל יום ראשון ב־8:00')}
 <p class="err" id="pErr"></p>${action}</div>`;
 }
 document.addEventListener('change',async e=>{const k=e.target.dataset&&e.target.dataset.pp;if(!k)return;ui.push.prefs[k]=e.target.checked;persistNow();
@@ -1782,7 +1752,7 @@ function updCard(){
   if(SY.ro)return '';
   if(SY.auto)return `<div class="card"><h2>עדכונים אוטומטיים לסקריפט</h2><p class="hint">הסקריפט בגיליון מושך לבד את הגרסה העדכנית מ־GitHub, פעם בשעה (עכשיו גרסה ${SY.sv||''}). אין צורך להעתיק קוד בכל עדכון.</p><div class="btnrow"><button class="btn sm" data-act="gs-reload">משוך עכשיו את הגרסה האחרונה</button></div></div>`;
   if(!(SY.sv&&SY.sv<GSV))return '';
-  const what=[SY.sv<3?'תמונות והודעות':'',SY.sv<5?'הערות ותגיות':'',SY.sv<7?'סיכום במייל':'',SY.sv<8?'התראות בטלפון':'',SY.sv<9?'קליטה אוטומטית של חיובים מההודעות':'',SY.sv<13?'זיכויים שמקטינים את ההוצאה, העברות בין החשבונות שלך, תיבת "לבדיקה", הוספה בקול עם סירי, וידג׳ט למסך הבית, שותף לצפייה בלבד ועדכונים אוטומטיים':'',SY.sv<14?'תקציב בסכום קבוע, כמה מקדישים לכל קטגוריה':''].filter(Boolean).join(', ');
+  const what=[SY.sv<3?'תמונות והודעות':'',SY.sv<5?'הערות ותגיות':'',SY.sv<18?'סיכום שבועי וחודשי בהתראות':'',SY.sv<8?'התראות בטלפון':'',SY.sv<9?'קליטה אוטומטית של חיובים מההודעות':'',SY.sv<13?'זיכויים שמקטינים את ההוצאה, העברות בין החשבונות שלך, תיבת "לבדיקה", הוספה בקול עם סירי, וידג׳ט למסך הבית, שותף לצפייה בלבד ועדכונים אוטומטיים':'',SY.sv<14?'תקציב בסכום קבוע, כמה מקדישים לכל קטגוריה':''].filter(Boolean).join(', ');
   const auto=ui.gsMode!=='full';
   return `<div class="card"><h2>עדכון הסקריפט בגיליון</h2><p class="hint">יש גרסה חדשה, עם ${what}. עד שתעדכן, חלק מהדברים נשמרים רק במכשיר. מעדכנים פעם אחת, ממכשיר אחד.</p>
 <div class="seg full" id="gsMode" style="margin-bottom:10px"><button type="button" data-v="auto" aria-pressed="${auto}">עדכונים אוטומטיים מעכשיו</button><button type="button" data-v="full" aria-pressed="${!auto}">רק הפעם</button></div>
@@ -2190,7 +2160,7 @@ $('#rulesCard').addEventListener('click',e=>{const d=e.target.closest('[data-rde
 function cardBody(html){const d=document.createElement('div');d.innerHTML=html;const c=d.firstElementChild;if(!c)return '';c.querySelector('h2')?.remove();return c.innerHTML}
 const NOSYNC='<p class="hint" style="margin:0">עובד אחרי שמחברים גיליון ב<a href="#sync">סנכרון משותף</a>.</p>';
 function renderSetDyn(){const keep={},ae=document.activeElement,aid=ae?.id;['wEm','wOn','wFreq','wDay','ingTest'].forEach(id=>{const el=$('#'+id);if(el)keep[id]=el.type==='checkbox'?el.checked:el.value});
-  const F={push:pushCard,mail:weeklyCard,auto:autoCard,siri:siriCard,widget:widgetCard};
+  const F={push:pushCard,auto:autoCard,siri:siriCard,widget:widgetCard};
   $$('[data-sdyn]').forEach(el=>{el.innerHTML=!SY.on?NOSYNC:SY.ro?'<p class="hint" style="margin:0">לא זמין בחשבון לצפייה בלבד.</p>':cardBody(F[el.dataset.sdyn]())});
   Object.keys(keep).forEach(id=>{const el=$('#'+id);if(el){if(el.type==='checkbox')el.checked=keep[id];else el.value=keep[id]}});if(aid)$('#'+aid)?.focus({preventScroll:true})}
 function renderSettings(){$('#pName').value=S.profile.name;$('#pMe').value=ui.me;renderBudget();renderSetBank();renderSetIb();renderLockCard();renderSetDyn()}
@@ -2251,7 +2221,7 @@ document.addEventListener('submit',e=>{if(SY.on&&SY.ro&&!e.target.closest('#lock
 document.addEventListener('change',e=>{if(SY.on&&SY.ro&&e.target.closest('#impFile,#albFile,#bkFile,#txFile,#pFile')){e.target.value='';roStop(e)}},true);
 
 /* ---------- boot ---------- */
-try{const bag=(location.hash.length>1?location.hash.slice(1):'')+(location.search.length>1?'&'+location.search.slice(1):'');if(/access_token=|error=/.test(bag)){const raw={};bag.split('&').forEach(p=>{const i=p.indexOf('=');if(i<1)return;raw[decodeURIComponent(p.slice(0,i))]=decodeURIComponent(p.slice(i+1).replace(/\+/g,'%2B'))});if(raw.access_token){const t=String(raw.access_token).trim();if(t.length>20)sessionStorage.setItem('kesef-gtok',t)};if(raw.error)sessionStorage.setItem('kesef-gerr',raw.error);history.replaceState(null,'',location.pathname+'#sync')}}catch{}
+try{const bag=(location.hash.length>1?location.hash.slice(1):'')+(location.search.length>1?'&'+location.search.slice(1):'');if(/access_token=|error=/.test(bag)){const raw={};bag.split('&').forEach(p=>{const i=p.indexOf('=');if(i<1)return;raw[decodeURIComponent(p.slice(0,i))]=decodeURIComponent(p.slice(i+1).replace(/\+/g,'%2B'))});/* מקבלים טוקן רק אם הוא חזר מהבקשה שהמכשיר הזה שלח (state), כדי שקישור זדוני לא יחבר את המכשיר לחשבון גוגל של מישהו אחר */let st0=null;try{st0=sessionStorage.getItem('kesef-gstate');sessionStorage.removeItem('kesef-gstate')}catch{}const stOk=!!st0&&raw.state===st0;if(raw.access_token&&stOk){const t=String(raw.access_token).trim();if(t.length>20)sessionStorage.setItem('kesef-gtok',t)};if(raw.access_token&&!stOk)sessionStorage.setItem('kesef-gerr','state');if(raw.error)sessionStorage.setItem('kesef-gerr',raw.error);history.replaceState(null,'',location.pathname+'#sync')}}catch{}
 load();if(LOCK.on())LOCK.show();takeJoinHash();takeGsHash();document.body.classList.toggle('ro',!!(SY.on&&SY.ro));runRec(true);route();loadAvatar();resetIdle();if(SY.on){saveSyncInfo();setTimeout(()=>PUSH.refresh(),4000)}
 if(SY.on){setSync('ok');Sync.run(true)}
 setInterval(()=>{if(SY.on&&document.visibilityState==='visible')Sync.run()},20000);
@@ -2270,7 +2240,7 @@ window.addEventListener('offline',()=>{if(SY.on)setSync('offline')});
 try{navigator.storage?.persist?.()}catch{}
 if('serviceWorker' in navigator&&location.protocol==='https:'){const hadSW=!!navigator.serviceWorker.controller;let swReload=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadSW&&!swReload){swReload=true;location.reload()}});navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')r.update().catch(()=>{})})}).catch(()=>{})}
 const verEl=document.querySelector('.appver[data-build]');if(verEl)verEl.textContent='גרסה '+verEl.dataset.build;
-try{const ge=sessionStorage.getItem('kesef-gerr');if(ge){sessionStorage.removeItem('kesef-gerr');const er=$('#gErr');if(er)er.textContent=ge==='redirect_uri_mismatch'?'הכתובת עדיין לא שמורה אצל גוגל. מוסיפים https://enoshc.github.io/kesef/ ושומרים.':ge==='access_denied'?'האישור בוטל.':('גוגל סירבה: '+ge)}const gt=sessionStorage.getItem('kesef-gtok');if(gt&&!SY.on)GCONNECT.continueWith(gt,$('#gConnect'))}catch{}
+try{const ge=sessionStorage.getItem('kesef-gerr');if(ge){sessionStorage.removeItem('kesef-gerr');const er=$('#gErr');if(er)er.textContent=ge==='redirect_uri_mismatch'?'הכתובת עדיין לא שמורה אצל גוגל. מוסיפים https://enoshc.github.io/kesef/ ושומרים.':ge==='access_denied'?'האישור בוטל.':ge==='state'?'החיבור לגוגל לא הגיע מהמכשיר הזה ולכן נחסם. לוחצים שוב על «אישור גוגל ויצירת הגיליון».':('גוגל סירבה: '+ge)}const gt=sessionStorage.getItem('kesef-gtok');if(gt&&!SY.on)GCONNECT.continueWith(gt,$('#gConnect'))}catch{}
 /* ---------- install: one button where the browser allows it ---------- */
 const INST={ev:window.__kesefInstall||null,
   ua(){return navigator.userAgent||''},
