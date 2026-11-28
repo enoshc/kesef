@@ -81,7 +81,7 @@ function K_(noFetch) {
   }
   if (!src) src = ksFromProps_();
   if (!ksValid_(src)) throw new Error('kesef: לא הצלחתי לטעון את הקוד מ־GitHub ואין עותק שמור');
-  K_.m = new Function(src + '\n;return {doGet: doGet, doPost: doPost, onEdit: onEdit, weeklyEmail: weeklyEmail, monthlyEmail: monthlyEmail, authorize: authorize};')();
+  K_.m = new Function(src + '\n;return {doGet: doGet, doPost: doPost, onEdit: onEdit, weeklyEmail: weeklyEmail, monthlyEmail: monthlyEmail, authorize: authorize, onOpen: typeof onOpen === "function" ? onOpen : null, kesefConnect: typeof kesefConnect === "function" ? kesefConnect : null};')();
   return K_.m;
 }
 
@@ -90,6 +90,8 @@ function doPost(e) { return K_().doPost(e); }
 function onEdit(e) { try { return K_(true).onEdit(e); } catch (err) {} }
 function weeklyEmail() { return K_().weeklyEmail(); }
 function monthlyEmail() { return K_().monthlyEmail(); }
+function onOpen(e) { try { var m = K_(true); if (m.onOpen) m.onOpen(e); } catch (err) {} }
+function kesefConnect() { var m = K_(); if (m.kesefConnect) return m.kesefConnect(); }
 
 /** מריצים פעם אחת מהעורך (Run) כדי לאשר את כל ההרשאות שהסקריפט צריך. */
 function authorize() {
