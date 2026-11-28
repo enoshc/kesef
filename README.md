@@ -19,3 +19,5 @@
 - הוספה בקול עם סירי, וידג'ט למסך הבית (Scriptable), נעילה עם Face ID או קוד, שותף לצפייה בלבד וקוד QR להצטרפות.
 - עדכונים אוטומטיים לסקריפט: `loader.gs` מושך את `apps-script.gs` העדכני מ־GitHub (אופציונלי).
 - `qrcode.js`: QR Code Generator של Kazuhiko Arase, רישיון MIT.
+
+[מדיניות פרטיות](https://enoshc.github.io/kesef/privacy.html)
