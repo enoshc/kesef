@@ -1,0 +1,175 @@
+/* ---------- sync with Google Sheets ---------- */
+const Sync={busy:false,again:false,timer:null,upBusy:false,
+  async call(body,url=SY.url,key=SY.key){
+    const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),45000);
+    try{
+      const r=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,key}),redirect:'follow',signal:ctl.signal});
+      const t=await r.text();try{return JSON.parse(t)}catch{throw new Error('notjson')}
+    }finally{clearTimeout(to)}
+  },
+  schedule(ms=1500){if(!SY.on)return;clearTimeout(this.timer);this.timer=setTimeout(()=>this.run(),ms)},
+  async run(full=false){
+    if(!SY.on)return;if(this.busy){this.again=true;return}
+    if(!navigator.onLine){setSync('offline');return}
+    this.busy=true;setSync('busy');
+    try{
+      const ids=[...new Set(SY.dirty)],sentU={};
+      const tx=ids.map(id=>{const t=S.tx.find(x=>x.id===id);if(!t)return null;sentU[id]=t.u;return {id:t.id,d:t.d,t:t.t,a:t.a,c:t.c,cn:cat(t.c)?.name||'',n:t.n,note:t.note||'',tags:t.tags||[],x:t.x||{},img:t.img||'',u:t.u,del:t.del?1:0}}).filter(Boolean);
+      const iids=[...new Set(SY.idirty)],sentI={};
+      const items=iids.map(id=>{const t=S.items.find(x=>x.id===id);if(!t)return null;sentI[id]=t.u;return {...t,del:t.del?1:0}}).filter(Boolean);
+      const cfgSent=SY.cfgDirty,su=S.su;
+      const res=await this.call({action:'sync',dev:ui.dev,me:ui.me,since:full?0:SY.since,full,tx,items,cfg:cfgSent&&!SY.ro?{cats:S.cats,goal:Math.round(goalOf(nowYm))||G(),alertPct:AP(),budMode:budFix()?'fix':'pct',name:S.profile.name,rec:S.rec,rules:S.rules,weekly:S.weekly,ex:S.ex,u:S.su}:null});
+      if(!res||!res.ok)throw new Error(res&&res.err||'server');
+      SY.dirty=SY.dirty.filter(id=>{const t=S.tx.find(x=>x.id===id);return t&&t.u!==sentU[id]});
+      if(cfgSent&&S.su===su)SY.cfgDirty=false;
+      SY.sv=+res.v||2;SY.auto=!!res.auto;if(res.ro!==undefined)SY.ro=!!res.ro;document.body.classList.toggle('ro',!!SY.ro);
+      if(SY.sv>=3)SY.idirty=SY.idirty.filter(id=>{const t=S.items.find(x=>x.id===id);return t&&t.u!==sentI[id]});
+      const changed=applyRemote(res,full)|runRec(true);
+      S.tx=S.tx.filter(t=>!(t.del&&!SY.dirty.includes(t.id)));
+      if(SY.sv>=3)S.items=S.items.filter(t=>!(t.del&&!SY.idirty.includes(t.id)));
+      SY.since=+res.now||SY.since;SY.last=Date.now();SY.err='';if(res.sheet)SY.sheet=res.sheet;
+      persist();if(changed)render();setSync('ok');
+      this.uploadImgs();
+    }catch(e){SY.err=errText(e);persist();setSync('err')}
+    this.busy=false;
+    if(this.again||SY.dirty.length||SY.cfgDirty){this.again=false;if(SY.err==='')this.schedule(400)}
+  },
+  async uploadImgs(){
+    if(!SY.on||this.upBusy)return;this.upBusy=true;
+    try{
+      const used=[...new Set(TX().map(t=>t.img).concat(ITEMS('pic').map(p=>p.img)).filter(Boolean))];
+      for(const k of used){let v=null;try{v=await IDB.get('i:'+k)}catch{}if(!v||v.up)continue;
+        const r=await this.call({action:'img',id:k,b64:bufToB64(v.buf),mime:v.type});
+        if(r&&r.ok){v.up=true;await IDB.put('i:'+k,v).catch(()=>{})}}
+    }catch{}
+    this.upBusy=false;
+  }
+};
+function errText(e){
+  const m=String(e&&e.message||e);
+  if(m==='notjson')return 'הכתובת לא מחזירה נתונים. בדוק שבפריסה נבחר Who has access: Anyone ושהדבקת את כתובת ה־Web app.';
+  if(m==='key')return 'קוד ההצטרפות לא מתאים לגיליון הזה.';
+  if(m==='paired')return 'הגיליון הזה כבר מחובר לחשבון. כדי להצטרף אליו צריך קוד הצטרפות מהמכשיר הראשון.';
+  if(m==='busy')return 'הגיליון עסוק כרגע, ננסה שוב בעוד רגע.';
+  if(m==='server')return 'שגיאה בסקריפט של הגיליון. נסה לפרוס אותו מחדש.';
+  if(/abort/i.test(m))return 'הגיליון לא ענה בזמן. ננסה שוב.';
+  return 'אין חיבור לגיליון כרגע. השינויים נשמרים במכשיר ויישלחו אחר כך.';
+}
+function resolveCat(name,id,kind){
+  name=String(name||'').trim();
+  let c=S.cats.find(x=>x.id===id&&x.name===name)||S.cats.find(x=>x.name===name&&x.k===kind)||S.cats.find(x=>x.name===name)||(id&&S.cats.find(x=>x.id===id));
+  if(!c&&name){c={id:rid(8),k:kind,name:name.slice(0,40),color:PAL[S.cats.length%PAL.length],pct:0,sal:false,sav:false,int:false};S.cats.push(c);S.su=Date.now();if(SY.on&&!SY.ro)SY.cfgDirty=true}
+  if(!c)c=S.cats.find(x=>x.k===kind&&/שונות|אחרת/.test(x.name))||S.cats.find(x=>x.k===kind)||S.cats[0];
+  return c.id;
+}
+function applyRemote(res,full){
+  let changed=false;
+  if(res.cfg&&!SY.cfgDirty&&(+res.cfg.u||0)>(S.su||0)){
+    const cs=Array.isArray(res.cfg.cats)?res.cfg.cats.map(normCat).filter(Boolean):[];
+    if(cs.some(c=>c.k==='exp'&&!c.int)&&cs.some(c=>c.k==='inc'&&!c.int))S.cats=cs;
+    if(res.cfg.goal!==undefined)S.goal=Math.max(0,+res.cfg.goal||0);
+    if(res.cfg.alertPct)S.alertPct=clamp(+res.cfg.alertPct,50,100);
+    if(res.cfg.budMode==='fix'||res.cfg.budMode==='pct')S.budMode=res.cfg.budMode;
+    if(typeof res.cfg.name==='string')S.profile.name=res.cfg.name.slice(0,40);
+    if(Array.isArray(res.cfg.rec))S.rec=res.cfg.rec.map(normRec).filter(Boolean);
+    if(res.cfg.rules)S.rules=normRules(res.cfg.rules);
+    if(res.cfg.weekly)S.weekly=normWeekly(res.cfg.weekly);
+    if(res.cfg.ex)S.ex=normEx(res.cfg.ex);
+    S.su=+res.cfg.u;changed=true;
+  }
+  if(res.ib){const ib=normIb(res.ib);if(ib&&JSON.stringify(ib)!==JSON.stringify(S.ib||null)){S.ib=ib;try{localStorage.setItem('kesef-ib',JSON.stringify(ib))}catch{}changed=true}}
+  if(res.bn){const bn=normIb(res.bn);if(bn&&JSON.stringify(bn)!==JSON.stringify(S.bn||null)){S.bn=bn;try{localStorage.setItem('kesef-bn',JSON.stringify(bn))}catch{}changed=true}}
+  (res.tx||[]).forEach(r=>{
+    if(!r||!r.id)return;
+    const i=S.tx.findIndex(x=>x.id===r.id),loc=S.tx[i];
+    if(loc&&SY.dirty.includes(r.id)&&(loc.u||0)>(r.u||0))return;
+    if(r.del||!YMD.test(r.d)){if(i>=0){S.tx.splice(i,1);changed=true}return}
+    const kind=r.t==='inc'?'inc':'exp';
+    const o={id:String(r.id),d:r.d,t:kind,a:Math.round(Math.abs(+r.a||0)*100)/100,c:resolveCat(r.cn,r.c,kind),n:String(r.n||'').slice(0,200),img:String(r.img||''),u:+r.u||0};
+    if(r.note!==undefined){const nt=String(r.note||'').slice(0,500);if(nt)o.note=nt}else if(loc&&loc.note)o.note=loc.note;
+    if(r.tags!==undefined){const tg=normTags(r.tags);if(tg.length)o.tags=tg}else if(loc&&loc.tags)o.tags=loc.tags;
+    if(r.x!==undefined){const xx=normX(r.x);if(xx)o.x=xx}else if(loc&&loc.x)o.x=loc.x;
+    if(loc&&JSON.stringify(loc)===JSON.stringify(o))return;
+    if(i>=0)S.tx[i]=o;else S.tx.push(o);changed=true;
+  });
+  if(full&&Array.isArray(res.ids)){const set=new Set(res.ids.map(String));const n=S.tx.length;S.tx=S.tx.filter(t=>set.has(t.id)||SY.dirty.includes(t.id));if(S.tx.length!==n)changed=true}
+  const fresh=[];
+  (res.items||[]).forEach(r=>{
+    const o=normItem(r);if(!o)return;
+    const i=S.items.findIndex(x=>x.id===o.id),loc=S.items[i];
+    if(loc&&SY.idirty.includes(o.id)&&(loc.u||0)>(o.u||0))return;
+    if(o.del){if(i>=0){S.items.splice(i,1);changed=true}return}
+    if(loc&&JSON.stringify(loc)===JSON.stringify(o))return;
+    if(!loc&&o.k==='msg'&&o.dv!==ui.dev&&o.ts>ui.read)fresh.push(o);
+    if(i>=0)S.items[i]=o;else S.items.push(o);changed=true;
+  });
+  if(full&&Array.isArray(res.itemIds)){const set=new Set(res.itemIds.map(String));const n=S.items.length;S.items=S.items.filter(t=>set.has(t.id)||SY.idirty.includes(t.id));if(S.items.length!==n)changed=true}
+  if(fresh.length&&ui.view!=='msgs'){const m=fresh[fresh.length-1];toast(`הודעה חדשה${m.by?' מ'+m.by:''}: ${m.text.slice(0,60)}`)}
+  return changed;
+}
+let syncState='off';
+function setSync(st){syncState=SY.on?st:'off';chrome();if(ui.view!=='sync')return;const el=$('#syncStat');if(el&&SY.on&&renderedSv===SY.sv)el.outerHTML=syncStatusHtml();else renderSync()}
+let renderedSv=-1;
+function agoText(ms){if(!ms)return 'עוד לא';const s=Math.round((Date.now()-ms)/1000);if(s<60)return 'הרגע';const m=Math.round(s/60);if(m<60)return `לפני ${m} דק׳`;const h=Math.round(m/60);if(h<24)return `לפני ${h} שע׳`;return new Date(ms).toLocaleDateString('he-IL')}
+const enc=o=>'KSF1.'+btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+function dec(code){const s=String(code||'').replace(/\s+/g,'');const m=s.match(/KSF1\.([A-Za-z0-9_-]+)/);if(!m)return null;try{let b=m[1].replace(/-/g,'+').replace(/_/g,'/');while(b.length%4)b+='=';const o=JSON.parse(decodeURIComponent(escape(atob(b))));return o&&o.u&&o.k?o:null}catch{return null}}
+const inviteCode=ro=>ro?enc({u:SY.url,k:INV.vkey,r:1}):enc({u:SY.url,k:SY.key});
+const INV={vkey:'',mode:'full',qr:false};
+const validUrl=u=>/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(u);
+function urlProblem(u){
+  if(!/^https:\/\/script\.google\.com\//.test(u))return 'זו לא כתובת של Apps Script. היא צריכה להתחיל ב־https://script.google.com';
+  if(/\/library\//.test(u))return 'זו כתובת של ספרייה (Library), לא של אפליקציית ווב. חזור ל־Deploy ← New deployment, ובגלגל השיניים בחר Web app במקום Library.';
+  if(/\/dev(\?|$)/.test(u))return 'זו כתובת בדיקה שמסתיימת ב־/dev. צריך את ה־Web app URL שמופיע אחרי Deploy, זה שמסתיים ב־/exec.';
+  if(!/\/exec(\?.*)?$/.test(u))return 'הכתובת צריכה להסתיים ב־/exec. העתק את כל ה־Web app URL מחלון הפריסה.';
+  return '';
+}
+const CONNECT_HELP='לא הצלחתי להתחבר לגיליון. בדוק שבחלון הפריסה נבחר Web app, ש־Who has access הוא Anyone (ולא Anyone with Google account), ושאישרת את ההרשאות. אם שינית משהו, צריך לפרוס שוב ולהעתיק את הכתובת החדשה.';
+
+/* מפתח החיבור לגוגל (OAuth Web client) של האפליקציה. הוא ציבורי מטבעו ועובד רק מ-enoshc.github.io */
+const GCLIENT='446809550402-id5fiql1pdlipru1cqc9fnqjn1nl80n5.apps.googleusercontent.com';
+const GCONNECT={
+  id(){try{return localStorage.getItem('kesef-gclient')||GCLIENT}catch{return GCLIENT}},
+  lib(){if(window.google?.accounts?.oauth2)return Promise.resolve();return new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=()=>res();s.onerror=()=>rej(new Error('lib'));document.head.appendChild(s)})},
+  token(){const id=this.id();if(!id)return Promise.reject(new Error('noclient'));return this.lib().then(()=>new Promise((resolve,reject)=>{const tc=google.accounts.oauth2.initTokenClient({client_id:id,scope:['https://www.googleapis.com/auth/spreadsheets','https://www.googleapis.com/auth/drive.file','https://www.googleapis.com/auth/script.projects','https://www.googleapis.com/auth/script.deployments'].join(' '),callback:r=>{if(r&&r.access_token)resolve(r.access_token);else reject(new Error(r&&r.error||'auth'))},error_callback:e=>reject(new Error(e&&e.type||'auth'))});tc.requestAccessToken({prompt:'consent'})}))},
+  async api(tok,url,body,method){const r=await fetch(url,{method:method||'POST',headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch{}if(!r.ok){const e=new Error((j&&j.error&&(j.error.message||j.error.status))||t.slice(0,180)||('http '+r.status));e.status=r.status;throw e}return j},
+  async finish(url,popup){let opened=false;for(let i=0;i<24;i++){try{await connectNew(url);if(popup&&!popup.closed)popup.close();return}catch(e){const m=String(e&&e.message||e);if(m!=='notjson'&&m!=='server')throw e;if(!opened){opened=true;if(popup&&!popup.closed)popup.location.href=url;else window.open(url,'_blank')}await new Promise(r=>setTimeout(r,3000))}}throw new Error('allow')},
+  explain(e){const m=String(e&&e.message||e);if(m==='noclient')return 'חסר מפתח חיבור לגוגל. מדביקים אותו פעם אחת תחת «הגדרות מתקדמות».';if(m==='popup_closed'||m==='access_denied')return 'האישור בוטל.';if(m==='lib')return 'לא נטען חלון גוגל. בדוק שיש אינטרנט.';if(/has not been used|is disabled|Apps Script API/i.test(m)||e.status===403)return 'APIOFF';if(m==='allow')return 'בחלון של גוגל לוחצים Allow, ואז שוב על הכפתור.';if(m==='noexec')return 'הגיליון נוצר, אבל גוגל לא החזירה כתובת חיבור.';return 'לא הצלחתי לסיים. '+m.slice(0,180)},
+  async run(btn){const er=$('#gErr');if(er)er.textContent='';const popup=window.open('about:blank','_blank');btn.disabled=true;const prev=btn.textContent;
+    try{btn.textContent='ממתין לאישור גוגל…';const tok=await this.token();btn.textContent='יוצר את הגיליון…';
+      const ss=await this.api(tok,'https://sheets.googleapis.com/v4/spreadsheets',{properties:{title:'הכסף שלי',locale:'he_IL',timeZone:'Asia/Jerusalem'}});
+      btn.textContent='מתקין את החיבור…';
+      const proj=await this.api(tok,'https://script.googleapis.com/v1/projects',{title:'הכסף שלי',parentId:ss.spreadsheetId});
+      const code=await (await fetch('apps-script.gs',{cache:'no-store'})).text();
+      const manifest={timeZone:'Asia/Jerusalem',exceptionLogging:'STACKDRIVER',runtimeVersion:'V8',oauthScopes:['https://www.googleapis.com/auth/spreadsheets.currentonly','https://www.googleapis.com/auth/drive','https://www.googleapis.com/auth/script.scriptapp','https://www.googleapis.com/auth/script.external_request','https://www.googleapis.com/auth/script.send_mail','https://www.googleapis.com/auth/userinfo.email'],webapp:{executeAs:'USER_DEPLOYING',access:'ANYONE_ANONYMOUS'}};
+      await this.api(tok,'https://script.googleapis.com/v1/projects/'+proj.scriptId+'/content',{files:[{name:'appsscript',type:'JSON',source:JSON.stringify(manifest)},{name:'Code',type:'SERVER_JS',source:code}]},'PUT');
+      const ver=await this.api(tok,'https://script.googleapis.com/v1/projects/'+proj.scriptId+'/versions',{description:'kesef'});
+      const dep=await this.api(tok,'https://script.googleapis.com/v1/projects/'+proj.scriptId+'/deployments',{versionNumber:ver.versionNumber,manifestFileName:'appsscript',description:'הכסף שלי'});
+      const url=(dep.entryPoints||[]).map(p=>p.webApp&&p.webApp.url).find(Boolean);if(!url)throw new Error('noexec');
+      btn.textContent='נשאר לאשר לגוגל…';await this.finish(url,popup);
+      toast('הגיליון נוצר ומחובר');location.hash='#sync';renderSync();
+    }catch(e){if(popup&&!popup.closed)popup.close();if(er){const x=this.explain(e);if(x==='APIOFF')er.innerHTML='צעד אחד, פעם אחת: בעמוד שנפתח מדליקים את <b>Google Apps Script API</b> (מתג אחד), חוזרים ולוחצים שוב. <a href="https://script.google.com/home/usersettings" target="_blank" rel="noopener">פתח את העמוד</a>';else er.textContent=x};btn.disabled=false;btn.textContent=prev}}
+};
+
+async function connectNew(url){
+  url=url.trim();if(!validUrl(url))throw new Error('url');
+  const key=rid(24);const res=await Sync.call({action:'pair'},url,key);
+  if(!res||!res.ok)throw new Error(res&&res.err||'server');
+  await startSync(url,key,true,res.sheet,res.v);
+}
+async function connectJoin(code,merge){
+  const o=dec(code);if(!o)throw new Error('code');
+  const res=await Sync.call({action:'ping'},o.u,o.k);
+  if(!res||!res.ok)throw new Error(res&&res.err||'server');
+  const ro=!!(res.ro||o.r);
+  await startSync(o.u,o.k,merge&&!ro,res.sheet,res.v,ro);
+}
+async function startSync(url,key,merge,sheet,v,ro=false){
+  if(sample){S=blank();sample=false}
+  SY={on:true,url,key,since:0,dirty:[],idirty:[],cfgDirty:false,last:0,err:'',sheet:sheet||'',sv:+v||2,ro:!!ro,auto:false};
+  if(merge){S.tx=S.tx.filter(t=>!t.del);S.tx.forEach(t=>{t.u=t.u||Date.now();SY.dirty.push(t.id)});S.items=S.items.filter(t=>!t.del);S.items.forEach(t=>{t.u=t.u||Date.now();SY.idirty.push(t.id)});S.su=Date.now();SY.cfgDirty=true}
+  else{S.tx=[];S.items=[];S.su=0}
+  if(merge){const used=[...new Set(TX().map(t=>t.img).concat(ITEMS('pic').map(p=>p.img)).filter(Boolean))];
+    for(const k of used){try{const x=await IDB.get('i:'+k);if(x&&x.up){x.up=false;await IDB.put('i:'+k,x)}}catch{}}}
+  hist=[];persistNow();saveSyncInfo();render();Sync.run(true);
+}
+
