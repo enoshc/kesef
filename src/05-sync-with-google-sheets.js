@@ -141,7 +141,7 @@ const GCONNECT={
     try{
       const pend=sessionStorage.getItem('kesef-gexec');
       if(pend){if(btn)btn.textContent='מתחבר…';await this.finish(pend);toast('הגיליון מחובר');location.hash='#sync';renderSync();return}
-      const ss=await this.api(tok,'https://sheets.googleapis.com/v4/spreadsheets',{properties:{title:'הכסף שלי',locale:'he_IL',timeZone:'Asia/Jerusalem'}});
+      const ss=await this.api(tok,'https://sheets.googleapis.com/v4/spreadsheets',{properties:{title:'הכסף שלי',timeZone:'Asia/Jerusalem'}});
       if(btn)btn.textContent='מתקין את החיבור…';
       const proj=await this.api(tok,'https://script.googleapis.com/v1/projects',{title:'הכסף שלי',parentId:ss.spreadsheetId});
       const code=await (await fetch('apps-script.gs',{cache:'no-store'})).text();
