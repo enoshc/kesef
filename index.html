@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>הכסף שלי</title></head>
+<body style="margin:0;padding:24px;background:#14201a;color:#fff;font:18px/1.5 Assistant,Arial,sans-serif">
+<p>הכתובת הזו נסגרה. הנתונים נמחקו מהמכשיר הזה.</p>
+<script>
+try{var ks=[];for(var i=0;i<localStorage.length;i++)ks.push(localStorage.key(i));ks.forEach(function(k){if(k&&k.indexOf('kesef')===0)localStorage.removeItem(k)})}catch(e){}
+try{sessionStorage.clear()}catch(e){}
+try{indexedDB.deleteDatabase('kesef')}catch(e){}
+try{navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.unregister()})})}catch(e){}
+try{caches.keys().then(function(ks){ks.forEach(function(k){caches.delete(k)})})}catch(e){}
+</script>
+</body></html>
