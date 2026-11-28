@@ -15,28 +15,46 @@ struct RootView: View {
     @State private var started = false
     @State private var asking = false
     @State private var failed = false
+    @State private var covered = false
+    @State private var awaySince: Date? = nil
+
+    /// כמה זמן אפשר לצאת מהאפליקציה ולחזור בלי Face ID נוסף.
+    private let grace: TimeInterval = 5 * 60
 
     var body: some View {
         ZStack {
             Color(red: 0.024, green: 0.16, blue: 0.09).ignoresSafeArea()
             if started {
                 SiteView()
-                    .opacity(open ? 1 : 0)
-                    .allowsHitTesting(open)
+                    .opacity(open && !covered ? 1 : 0)
+                    .allowsHitTesting(open && !covered)
             }
-            if !open {
-                LockCover(failed: failed)
+            if !open || covered {
+                LockCover(failed: failed && !open)
                     .contentShape(Rectangle())
-                    .onTapGesture { if !asking { authenticate() } }
+                    .onTapGesture { if !open && !asking { authenticate() } }
             }
         }
         .onAppear { authenticate() }
         .onChange(of: phase) { _, phase in
-            if phase != .active {
-                open = false
-                failed = false
-            } else if !open {
-                authenticate()
+            switch phase {
+            case .background:
+                // יוצאים באמת מהאפליקציה: מתחילים לספור את זמן החסד.
+                if awaySince == nil { awaySince = Date() }
+                covered = true
+            case .inactive:
+                // מרכז ההתראות, מחליף האפליקציות או חלון ה-Face ID עצמו:
+                // מסתירים את המסך, אבל לא מבקשים זיהוי מחדש.
+                if open { covered = true }
+            case .active:
+                covered = false
+                if let since = awaySince, Date().timeIntervalSince(since) > grace {
+                    open = false
+                }
+                awaySince = nil
+                if !open { authenticate() }
+            @unknown default:
+                break
             }
         }
     }
