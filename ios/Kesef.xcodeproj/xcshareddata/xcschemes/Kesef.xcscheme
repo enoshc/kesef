@@ -15,7 +15,7 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "8ADB6440000000000000000B"
-               BuildableName = "הכסף שלי.app"
+               BuildableName = "Kesef.app"
                BlueprintName = "הכסף שלי"
                ReferencedContainer = "container:Kesef.xcodeproj">
             </BuildableReference>
@@ -43,7 +43,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "8ADB6440000000000000000B"
-            BuildableName = "הכסף שלי.app"
+            BuildableName = "Kesef.app"
             BlueprintName = "הכסף שלי"
             ReferencedContainer = "container:Kesef.xcodeproj">
          </BuildableReference>
@@ -60,7 +60,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "8ADB6440000000000000000B"
-            BuildableName = "הכסף שלי.app"
+            BuildableName = "Kesef.app"
             BlueprintName = "הכסף שלי"
             ReferencedContainer = "container:Kesef.xcodeproj">
          </BuildableReference>

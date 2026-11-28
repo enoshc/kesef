@@ -31,7 +31,7 @@ struct RootView: View {
             }
         }
         .onAppear { authenticate() }
-        .onChange(of: phase) { phase in
+        .onChange(of: phase) { _, phase in
             if phase != .active {
                 open = false
                 failed = false
