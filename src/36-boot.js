@@ -16,4 +16,4 @@ window.addEventListener('online',()=>{if(SY.on)Sync.run()});
 window.addEventListener('offline',()=>{if(SY.on)setSync('offline')});
 try{navigator.storage?.persist?.()}catch{}
 if('serviceWorker' in navigator&&location.protocol==='https:'){const hadSW=!!navigator.serviceWorker.controller;let swReload=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadSW&&!swReload){swReload=true;location.reload()}});navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')r.update().catch(()=>{})})}).catch(()=>{})}
-const verEl=document.querySelector('.dnote[data-build]');if(verEl)verEl.insertAdjacentHTML('beforeend',' <span class="hint">גרסה '+verEl.dataset.build+'</span>');
+const verEl=document.querySelector('.appver[data-build]');if(verEl)verEl.textContent='גרסה '+verEl.dataset.build;
