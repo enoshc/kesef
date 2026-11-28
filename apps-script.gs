@@ -39,6 +39,7 @@ function doPost(e) {
   var req;
   try { req = JSON.parse(e.postData.contents); } catch (err) { return out_({ok: false, err: 'bad_json'}); }
   if (req && (req.action === 'ingest' || req.action === 'quick')) return ingestLocked_(req);
+  if (req && req.action === 'summary') { try { return out_(summary_(String(req.w || ''))); } catch (err) { return out_({ok: false, err: 'server'}); } }
   var props = PropertiesService.getScriptProperties();
   var lock = LockService.getScriptLock();
   try { lock.waitLock(25000); } catch (err) { return out_({ok: false, err: 'busy'}); }

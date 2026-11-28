@@ -1,0 +1,47 @@
+/* ---------- app lock: Face ID / Touch ID + code, per device ---------- */
+const LOCK={k:'kesef-lock',c:null,locked:false,hid:0,
+  load(){try{this.c=JSON.parse(localStorage.getItem(this.k)||'null')}catch{this.c=null}if(this.c&&!this.c.g){if(!(+this.c.d))this.c.d=5;this.c.g=1;this.save()}},
+  save(){try{if(this.c)localStorage.setItem(this.k,JSON.stringify(this.c));else localStorage.removeItem(this.k)}catch{}},
+  on(){return !!this.c?.h},
+  async hash(pin,salt){return b64u(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+':'+pin)))},
+  async kdf(pin,salt){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveBits']);return b64u(await crypto.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode(salt),iterations:310000,hash:'SHA-256'},k,256))},
+  async check(pin){const c=this.c;if(c.v===2)return await this.kdf(pin,c.s)===c.h;if(await this.hash(pin,c.s)!==c.h)return false;c.h=await this.kdf(pin,c.s);c.v=2;this.save();return true},
+  wait(){const u=+this.c?.until||0;return Math.max(0,Math.ceil((u-Date.now())/1000))},
+  async bioOk(){try{return !!(window.PublicKeyCredential&&window.isSecureContext&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())}catch{return false}},
+  async enroll(){const c=await navigator.credentials.create({publicKey:{rp:{name:'הכסף שלי'},user:{id:crypto.getRandomValues(new Uint8Array(16)),name:'kesef-'+ui.dev,displayName:S.profile.name||'הכסף שלי'},challenge:crypto.getRandomValues(new Uint8Array(32)),pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'discouraged'},timeout:60000,attestation:'none'}});if(!c)throw new Error('cancel');return b64u(c.rawId)},
+  async bio(){const a=await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:'public-key',id:fromB64u(this.c.cred)}],userVerification:'required',timeout:60000}});return !!a},
+  n:0,
+  show(){if(/KesefIOS|KesefAndroid/.test(navigator.userAgent))return;if(!this.on()||this.locked)return;this.locked=true;$('#lock').hidden=false;document.body.classList.add('locked');$('#lockErr').textContent='';$('#lockPin').value='';$('#lockT').textContent=(S.profile.name||'הכסף שלי')+' נעול';$('#lockFace').textContent=this.name();$('#lockBio').hidden=true;if(!this.c.cred){$('#lock').classList.remove('is-face');return}this.tryBio()},
+  name(){const ua=navigator.userAgent||'';const ipad=/Macintosh/.test(ua)&&navigator.maxTouchPoints>1;if(/iPhone|iPad|iPod/.test(ua)||ipad)return 'Face ID';if(/Android/i.test(ua))return 'טביעת אצבע';return 'זיהוי'},
+  tryBio(){if(!this.locked||!this.c?.cred||this.busy)return;const n=++this.n;this.busy=true;$('#lock').classList.add('is-face');$('#lockBio').hidden=true;$('#lockErr').textContent='';$('#lockFace').textContent=this.name();const t0=performance.now();
+    const fail=()=>{this.busy=false;if(this.n!==n||!this.locked)return;if(performance.now()-t0<800){$('#lock').classList.add('is-face');return}$('#lock').classList.remove('is-face');$('#lockErr').textContent='הזיהוי לא הצליח. אפשר להקליד את הקוד.';$('#lockPin').focus()};
+    this.bio().then(ok=>{this.busy=false;if(this.n!==n||!this.locked)return;if(ok)this.hide();else fail()}).catch(()=>fail())},
+  hide(){this.n++;this.locked=false;$('#lock').hidden=true;$('#lock').classList.remove('is-face');document.body.classList.remove('locked')}
+};
+LOCK.load();
+$('#lockF').addEventListener('submit',async e=>{e.preventDefault();const v=$('#lockPin').value.trim();if(!v)return;
+  const w=LOCK.wait();if(w){$('#lockErr').textContent=`יותר מדי ניסיונות. אפשר לנסות שוב בעוד ${w} שניות`;$('#lockPin').value='';return}
+  if(await LOCK.check(v)){LOCK.hide();LOCK.c.bad=0;LOCK.c.until=0;LOCK.save()}
+  else{const b=LOCK.c.bad=(LOCK.c.bad||0)+1;if(b>=5)LOCK.c.until=Date.now()+Math.min(900,30*2**(b-5))*1000;LOCK.save();const w2=LOCK.wait();$('#lockErr').textContent=w2?`קוד שגוי. אפשר לנסות שוב בעוד ${w2} שניות`:'קוד שגוי';$('#lockPin').value='';$('#lockPin').focus()}});
+$('#lock').addEventListener('click',e=>{if(!$('#lock').classList.contains('is-face')||e.target.closest('a,button,input,form'))return;LOCK.tryBio()});
+$('#lockForgot').addEventListener('click',async()=>{if(!(await ask('לאפס את המכשיר?',`הנעילה תבוטל וכל הנתונים יימחקו מהמכשיר הזה.${SY.on?' בגיליון המשותף לא יימחק כלום, ואפשר להצטרף שוב עם קוד הצטרפות.':' בלי גיבוי הם לא יחזרו.'}`,'מחק ואפס',true)))return;try{localStorage.clear();sessionStorage.clear()}catch{}try{indexedDB.deleteDatabase('kesef')}catch{}location.reload()});
+document.addEventListener('visibilitychange',()=>{if(!LOCK.on())return;if(document.visibilityState!=='visible'){LOCK.hid=Date.now();if(!(+LOCK.c.d))LOCK.show()}else if(!LOCK.locked&&Date.now()-LOCK.hid>(+LOCK.c.d||0)*60000)LOCK.show()});
+async function renderLockCard(){const el=$('#lockCard');if(!el)return;const bio=await LOCK.bioOk(),on=LOCK.on(),d=LOCK.c?+(LOCK.c.d||0):5,nm=LOCK.name();
+  const delay=`<label class="lbl" for="lkD" style="display:block;margin-top:10px">לנעול</label><select class="field" id="lkD">${[[0,'מיד כשיוצאים מהאפליקציה'],[1,'אחרי דקה'],[5,'אחרי 5 דקות'],[15,'אחרי רבע שעה'],[60,'אחרי שעה'],[240,'אחרי 4 שעות']].map(([v,l])=>`<option value="${v}"${v===d?' selected':''}>${l}</option>`).join('')}</select>`;
+  el.innerHTML=`<p class="hint">מי שמחזיק את הטלפון לא יראה את הנתונים בלי ${bio?nm+' או ':''}קוד. ההגדרה רק למכשיר הזה. זו נעילת מסך: הנתונים עצמם שמורים במכשיר ובגיליון כרגיל.</p>
+${on?`<p class="okt" style="margin:0">הנעילה פעילה${LOCK.c.cred?', עם '+nm:''}</p>${delay}<div class="btnrow"><button class="btn sm" data-act="lk-now">נעל עכשיו</button><button class="btn danger sm" data-act="lk-off">כבה נעילה</button></div>`
+:`<div class="row2"><label>קוד (4 עד 8 ספרות)<input class="field" id="lkP1" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"></label><label>שוב, לאימות<input class="field" id="lkP2" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"></label></div>
+${bio?`<label class="chk"><input type="checkbox" id="lkBio" checked>לפתוח גם עם ${nm}</label>`:'<p class="hint" style="margin:8px 0 0">במכשיר או בדפדפן הזה אין זיהוי ביומטרי לאתרים, אז הנעילה תהיה עם קוד.</p>'}${delay}
+<p class="err" id="lkErr"></p><div class="btnrow"><button class="btn solid sm" data-act="lk-on">הפעל נעילה</button></div>`}`}
+Object.assign(ACT,{
+  'lk-on':async b=>{const p1=$('#lkP1').value.trim(),p2=$('#lkP2').value.trim(),er=$('#lkErr');er.textContent='';
+    if(!/^\d{4,8}$/.test(p1)){er.textContent='הקוד צריך להיות 4 עד 8 ספרות.';return}if(p1!==p2){er.textContent='הקודים לא זהים.';return}
+    b.disabled=true;const s=rid(16),c={s,h:await LOCK.kdf(p1,s),v:2,g:1,d:+$('#lkD').value||0};
+    if($('#lkBio')?.checked){try{c.cred=await LOCK.enroll()}catch(e){toast('הזיהוי הביומטרי לא הופעל, הנעילה תעבוד עם קוד')}}
+    LOCK.c=c;LOCK.save();renderLockCard();toast('הנעילה הופעלה. בפעם הבאה שתפתח את האפליקציה היא תבקש לזהות אותך')},
+  'lk-off':async()=>{if(!(await ask('לכבות את הנעילה?','האפליקציה תיפתח בלי זיהוי במכשיר הזה.','כבה')))return;LOCK.show();const done=()=>{LOCK.c=null;LOCK.save();renderLockCard();toast('הנעילה כבויה')};
+    const iv=setInterval(()=>{if(!LOCK.locked){clearInterval(iv);done()}},300)},
+  'lk-now':()=>LOCK.show()
+});
+document.addEventListener('change',e=>{if(e.target.id==='lkD'&&LOCK.c){LOCK.c.d=+e.target.value||0;LOCK.save()}});
+

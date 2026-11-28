@@ -1,4 +1,5 @@
 (()=>{'use strict';
+/* נבנה אוטומטית מ-src/ עם tools/build.py. עורכים את הקבצים ב-src/, לא כאן. */
 /* ---------- helpers ---------- */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1684,12 +1685,16 @@ ${old?'<p class="hint bad">צריך קודם לעדכן את הסקריפט בג
 <li><div><b>שליחה</b><p>מוסיפים <kbd>Get Contents of URL</kbd>, מדביקים את הכתובת, <kbd>Method</kbd> = POST, <kbd>Request Body</kbd> = JSON, ו־3 שדות Text:<br><kbd>action</kbd> = quick<br><kbd>tok</kbd> = המפתח<br><kbd>text</kbd> = <kbd>Dictated Text</kbd></p><div class="btnrow"><button class="btn sm" data-act="ing-copy-url">העתק כתובת</button><button class="btn sm" data-act="ing-copy-tok">העתק מפתח</button></div></div></li>
 <li><div><b>תשובה בקול</b><p>מוסיפים <kbd>Get Dictionary Value</kbd> עם המפתח <kbd>say</kbd>, ואחריו <kbd>Speak Text</kbd> ‏(הקרא טקסט). סירי תגיד מה נרשם.</p></div></li></ol>`}</div>`}
 let WT={tok:''};
-function widgetCode(){const u=SY.url+'?w='+WT.tok;return `// הכסף שלי: וידג'ט למסך הבית (Scriptable)
-const URL_ = ${JSON.stringify(u)};
+function widgetCode(){return `// הכסף שלי: וידג'ט למסך הבית (Scriptable)
+const URL_ = ${JSON.stringify(SY.url)};
+const TOK = ${JSON.stringify(WT.tok)};
 const APP = ${JSON.stringify(APP_URL)};
 const fmt = n => (n < 0 ? "−" : "") + "₪" + Math.round(Math.abs(n)).toLocaleString("he-IL");
 let d = null;
-try { d = await new Request(URL_).loadJSON(); } catch (e) {}
+// המפתח נשלח בגוף הבקשה ולא בכתובת, כדי שלא יישמר ביומנים
+try { const r = new Request(URL_); r.method = "POST"; r.headers = {"Content-Type": "text/plain;charset=utf-8"}; r.body = JSON.stringify({action: "summary", w: TOK}); d = await r.loadJSON(); } catch (e) {}
+// סקריפט ישן בגיליון שעוד לא מכיר את הבקשה הזו
+if (!d || !d.ok) { try { d = await new Request(URL_ + "?w=" + encodeURIComponent(TOK)).loadJSON(); } catch (e) {} }
 const w = new ListWidget();
 w.backgroundColor = new Color("#00a862");
 w.url = APP;
