@@ -1795,12 +1795,9 @@ function renderBank(){
   const top=[...cats].sort((a,b)=>b[1]-a[1]).slice(0,6);
   const nAc={card:0,bank:0,'':0};TX().forEach(t=>{const a=acct(t);if(a in nAc)nAc[a]++});
   const byYm=new Map();inst.forEach(x=>{const o=byYm.get(x.ym)||[];o.push(x);byYm.set(x.ym,o)});
-  b.innerHTML=`<div class="card"><h2>תיק אינטראקטיב</h2>
-${S.ib?`<p class="fcbig">${esc(fmtIb(S.ib))}</p>${isFinite(S.ib.pct)?`<p class="hint">${S.ib.pct>0?'עלייה':S.ib.pct<0?'ירידה':'בלי שינוי'} של ${esc(fmtPct(S.ib.pct))} מול הדוח הקודם.</p>`:''}<p class="hint">שווי סגירה${S.ib.d?` של ${esc(dd(S.ib.d))}`:''}. מתעדכן כל בוקר מהדוח, לא בזמן אמת, ולא כולל את תיק ההשקעות של פפר.</p>`:'<p class="hint">עוד לא מחובר. בהגדרות, תחת אינטראקטיב, מדביקים מפתח קריאה ומספר שאילתה. משם השווי יורד כל בוקר.</p>'}
-<p class="hint" style="margin:12px 0 0"><a href="#settings" data-sopen="s-ib">הגדרות החיבור</a></p></div>
-<div class="card"><h2>בינאנס</h2>
-${S.bn?`<p class="fcbig">${esc(fmtIb(S.bn))}</p>${isFinite(S.bn.pct)?`<p class="hint">${S.bn.pct>0?'עלייה':S.bn.pct<0?'ירידה':'בלי שינוי'} של ${esc(fmtPct(S.bn.pct))} מול הדוח הקודם.</p>`:''}<p class="hint">שווי בזמן המשיכה${S.bn.d?`, ${esc(dd(S.bn.d))}`:''}. מתעדכן כל בוקר. לא כולל את אינטראקטיב ולא את פפר.</p>`:'<p class="hint">עוד לא מחובר. בהגדרות, תחת בינאנס, מדביקים מפתח לקריאה בלבד.</p>'}
-<p class="hint" style="margin:12px 0 0"><a href="#settings" data-sopen="s-bn">הגדרות החיבור</a></p></div>
+  const pf=(x,title,what,sec)=>x?`<div class="card"><h2>${title}</h2><p class="fcbig">${esc(fmtIb(x))}</p>${isFinite(x.pct)?`<p class="hint">${x.pct>0?'עלייה':x.pct<0?'ירידה':'בלי שינוי'} של ${esc(fmtPct(x.pct))} מול הדוח הקודם.</p>`:''}<p class="hint">${what}${x.d?` · ${esc(dd(x.d))}`:''}. מתעדכן כל בוקר, לא בזמן אמת.</p>
+<p class="hint" style="margin:12px 0 0"><a href="#settings" data-sopen="${sec}">הגדרות החיבור</a></p></div>`:'';
+  b.innerHTML=`${pf(S.ib,'תיק אינטראקטיב','שווי סגירה','s-ib')}${pf(S.bn,'בינאנס','שווי בזמן המשיכה','s-bn')}
 <div class="card"><h2>יתרה בבנק</h2>
 ${now?`<p class="fcbig">${esc(fmt(now.v))}</p><p class="hint">יתרה מחושבת להיום: נקודת ההתחלה מ־${esc(ddm(ex.bal.d))} (${esc(fmt(ex.bal.v))}), ועוד ${now.n} תנועות בבנק וחיובי כרטיס שירדו מאז.${now.un?` ${now.un} תנועות שהוזנו ידנית בלי לציין מאיזה חשבון לא נכללו.`:''}</p>`:'<p class="hint">כדי לבדוק שלא חסרות או כפולות תנועות, הזן את היתרה שמופיעה עכשיו באפליקציית הבנק. בפעם הראשונה זו נקודת ההתחלה. ייבוא של קובץ עו"ש מ־Pepper קובע אותה לבד.</p>'}
 <label class="lbl" for="balIn">היתרה עכשיו באפליקציית הבנק</label>
