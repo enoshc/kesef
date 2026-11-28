@@ -40,3 +40,35 @@ function guessMap(){
 function findHeader(){let best=0,score=0;IMP.aoa.slice(0,20).forEach((r,i)=>{const sc=r.filter(x=>Object.values(HRX).some(rx=>rx.test(String(x??'').trim()))).length;if(sc>score){score=sc;best=i}});IMP.hdr=score>=2?best:0}
 function loadSheet(){const ws=IMP.wb.Sheets[IMP.sheet];IMP.aoa=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:'',blankrows:false});findHeader();guessMap();parseImp();renderImport();}
 function ruleCat(n,kind){for(const [name,rx] of (kind==='inc'?IRULES:RULES))if(rx.test(n)){const c=S.cats.find(x=>x.k===kind&&x.name===name);if(c)return c.id}return ''}
+let pdfP=null;
+function loadPdf(){if(window.pdfjsLib)return Promise.resolve();return pdfP||(pdfP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';s.onload=()=>{pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';res()};s.onerror=()=>{pdfP=null;rej(new Error('pdf'))};document.head.appendChild(s)}))}
+function pdfRows(items){
+  const sorted=[...items].sort((a,b)=>b.y-a.y||a.x-b.x),lines=[];
+  for(const it of sorted){const last=lines[lines.length-1];if(last&&Math.abs(last.y-it.y)<3)last.items.push(it);else lines.push({y:it.y,items:[it]})}
+  const out=[];
+  for(const l of lines){
+    const bits=[];
+    for(const it of [...l.items].sort((a,b)=>a.x-b.x)){const s=String(it.s||'').trim();if(!s)continue;const prev=bits[bits.length-1];
+      if(prev&&(s==='-'||s==='−')&&/^\d[\d,]*\.\d{2}$/.test(prev.s)){prev.s+='-';continue}
+      if(prev&&/^[-−]$/.test(prev.s)&&/^\d[\d,]*\.\d{2}$/.test(s)){prev.s=s+'-';continue}
+      bits.push({s,x:it.x})}
+    const date=bits.find(b=>/^\d{1,2}[./]\d{1,2}[./]\d{2,4}$/.test(b.s));
+    const amts=bits.filter(b=>/^\d{1,3}(?:,\d{3})*\.\d{2}-?$|^\d+\.\d{2}-?$/.test(b.s));
+    if(!date||!amts.length)continue;
+    const mov=amts.length>1?amts.slice().sort((a,b)=>b.x-a.x)[0]:amts[0];
+    const desc=bits.filter(b=>b!==date&&b!==mov&&!amts.includes(b)).map(b=>b.s).join(' ').replace(/\s+/g,' ').trim();
+    if(/סה"?כ|יתרת פתיחה|יתרת סגירה|^תאריך$/.test(desc))continue;
+    out.push([date.s,desc.slice(0,120),mov.s]);
+  }
+  return out.length?[['תאריך','תיאור','סכום'],...out]:null;
+}
+async function pdfToAoa(buf){
+  const pdf=await pdfjsLib.getDocument({data:new Uint8Array(buf)}).promise;
+  const items=[];
+  for(let p=1;p<=pdf.numPages;p++){
+    const tc=await (await pdf.getPage(p)).getTextContent();
+    tc.items.forEach(it=>{if(!it.str||!String(it.str).trim())return;items.push({s:it.str,x:it.transform[4],y:it.transform[5]+p*100000})});
+  }
+  if(!items.length)return null;
+  return pdfRows(items);
+}

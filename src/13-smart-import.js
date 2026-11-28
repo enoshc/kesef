@@ -131,8 +131,16 @@ function doSmartImport(){
 }
 async function readFiles(list){
   const files=[...list];if(!files.length)return;$('#impErr').textContent='';
+  if(files.some(f=>/\.pdf$/i.test(f.name)||f.type==='application/pdf')){
+    if(files.length>1){$('#impErr').textContent='קובץ PDF מייבאים לבד.';return}
+    try{await loadPdf();const aoa=await pdfToAoa(await files[0].arrayBuffer());
+      if(!aoa){$('#impErr').textContent='לא מצאתי תנועות ב-PDF. אם זה צילום, הורד מהבנק קובץ Excel.';return}
+      IMP.smart=null;IMP.name=files[0].name;IMP.wb={SheetNames:['PDF']};IMP.sheet='PDF';IMP.aoa=aoa;findHeader();guessMap();parseImp();renderImport();
+    }catch(e){$('#impErr').textContent=String(e&&e.message)==='pdf'?'לא הצלחתי לטעון את קורא ה-PDF. בדוק את האינטרנט.':'לא הצלחתי לקרוא את ה-PDF. נסה קובץ Excel.'}
+    return;
+  }
   try{await loadXLSX()}catch{$('#impErr').textContent='לא הצלחתי לטעון את רכיב האקסל. בדוק את החיבור לאינטרנט ונסה שוב.';return}
-  const read=[];for(const f of files){try{const wb=await readWb(f);read.push({name:f.name,wb,fmt:detectFmt(wb)})}catch{$('#impErr').textContent=`לא הצלחתי לקרוא את ${f.name}. נסה לשמור אותו כ־xlsx או csv.`;return}}
+  const read=[];for(const f of files){try{const wb=await readWb(f);read.push({name:f.name,wb,fmt:detectFmt(wb)})}catch{$('#impErr').textContent=`לא הצלחתי לקרוא את ${f.name}. נסה לשמור אותו כ־xlsx, csv או PDF עם טקסט.`;return}}
   const sm=read.filter(f=>f.fmt);
   if(sm.length){if(sm.length<read.length)$('#impErr').textContent='חלק מהקבצים לא זוהו כפירוט max או עו״ש Pepper ודולגו. ייבא אותם בנפרד.';
     IMP.smart={files:sm,opts:{dedupe:true,skipCard:true,self:[...S.ex.self],own:new Set(S.ex.own)},res:null};IMP.aoa=[1];smartRun();renderImport();return}

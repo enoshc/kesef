@@ -245,10 +245,10 @@
     <div class="pad stack">
       <div class="card">
         <h2>ייבוא מאקסל, שיטס או קובץ בנק</h2>
-        <p class="hint">קבצי Excel ‏(xlsx, xls) ו־CSV. מגוגל שיטס: קובץ ← הורדה ← Microsoft Excel. גם דוחות עו״ש וכרטיס אשראי שמורידים מהבנק עובדים.</p>
+        <p class="hint">קבצי Excel ‏(xlsx, xls), CSV וגם PDF של דף חשבון. מגוגל שיטס: קובץ ← הורדה ← Microsoft Excel. PDF שהוא צילום בלי טקסט לא נקרא.</p>
         <p class="hint"><b>פירוט max ועו״ש Pepper מזוהים לבד.</b> בוחרים את שני הקבצים יחד, ואני מפרק כל חיוב חודשי לעסקאות, מדלג על כפילויות, מזהה זיכויים, העברות בין החשבונות שלך, חיסכון והשקעות, ושומר את היתרה לבדיקה.</p>
         <label class="drop" for="impFile" id="drop"><svg class="ic"><use href="#i-import"/></svg><b>בחר קובץ או כמה קבצים</b><small>או גרור אותם לכאן</small></label>
-        <input type="file" id="impFile" multiple accept=".xlsx,.xls,.csv,.tsv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" hidden>
+        <input type="file" id="impFile" multiple accept=".xlsx,.xls,.csv,.tsv,.pdf,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" hidden>
         <p class="err" id="impErr"></p>
       </div>
       <div class="card" id="impBody" hidden></div>
