@@ -41,6 +41,9 @@ function errText(e){
   const m=String(e&&e.message||e);
   if(m==='notjson')return 'הכתובת לא מחזירה נתונים. בדוק שבפריסה נבחר Who has access: Anyone ושהדבקת את כתובת ה־Web app.';
   if(m==='key')return 'קוד ההצטרפות לא מתאים לגיליון הזה.';
+  if(m==='code')return 'קוד ההצטרפות לא בתוקף. צריך קוד חדש: הוא חד־פעמי ול־48 שעות.';
+  if(m==='pin')return 'הסקריפט בגיליון מושך קוד לא חתום מ־GitHub. מדביקים פעם אחת את קוד הטעינה המעודכן (או את הקוד המלא).';
+  if(m==='proof')return 'צריך לחבר מהתפריט בגיליון: הכסף שלי ← חיבור לאפליקציה. הכתובת לבד לא מספיקה.';
   if(m==='paired')return 'הגיליון הזה כבר מחובר לחשבון. כדי להצטרף אליו צריך קוד הצטרפות מהמכשיר הראשון.';
   if(m==='busy')return 'הגיליון עסוק כרגע, ננסה שוב בעוד רגע.';
   if(m==='server')return 'שגיאה בסקריפט של הגיליון. נסה לפרוס אותו מחדש.';
@@ -103,9 +106,10 @@ function setSync(st){syncState=SY.on?st:'off';chrome();if(ui.view!=='sync')retur
 let renderedSv=-1;
 function agoText(ms){if(!ms)return 'עוד לא';const s=Math.round((Date.now()-ms)/1000);if(s<60)return 'הרגע';const m=Math.round(s/60);if(m<60)return `לפני ${m} דק׳`;const h=Math.round(m/60);if(h<24)return `לפני ${h} שע׳`;return new Date(ms).toLocaleDateString('he-IL')}
 const enc=o=>'KSF1.'+btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-function dec(code){const s=String(code||'').replace(/\s+/g,'');const m=s.match(/KSF1\.([A-Za-z0-9_-]+)/);if(!m)return null;try{let b=m[1].replace(/-/g,'+').replace(/_/g,'/');while(b.length%4)b+='=';const o=JSON.parse(decodeURIComponent(escape(atob(b))));return o&&o.u&&o.k?o:null}catch{return null}}
+const encInvite=(u,c)=>'KSF2.'+btoa(unescape(encodeURIComponent(JSON.stringify({u,c})))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+function dec(code){const s=String(code||'').replace(/\s+/g,'');const m=s.match(/KSF([12])\.([A-Za-z0-9_-]+)/);if(!m)return null;try{let b=m[2].replace(/-/g,'+').replace(/_/g,'/');while(b.length%4)b+='=';const o=JSON.parse(decodeURIComponent(escape(atob(b))));if(!o||!o.u)return null;if(m[1]==='2')return o.c?{u:o.u,c:String(o.c),invite:1}:null;return o.k?o:null}catch{return null}}
 const inviteCode=ro=>ro?enc({u:SY.url,k:INV.vkey,r:1}):enc({u:SY.url,k:SY.key});
-const INV={vkey:'',mode:'full',qr:false};
+const INV={vkey:'',mode:'full',qr:false,live:'',liveRo:false,liveExp:0};
 const validUrl=u=>/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(u);
 function urlProblem(u){
   if(!/^https:\/\/script\.google\.com\//.test(u))return 'זו לא כתובת של Apps Script. היא צריכה להתחיל ב־https://script.google.com';
@@ -118,7 +122,7 @@ const CONNECT_HELP='לא הצלחתי להתחבר לגיליון. בדוק שב
 
 /* מפתח החיבור לגוגל (OAuth Web client) של האפליקציה. הוא ציבורי מטבעו ועובד רק מ-enoshc.github.io */
 const GCLIENT='446809550402-id5fiql1pdlipru1cqc9fnqjn1nl80n5.apps.googleusercontent.com';
-const GSCOPES=['https://www.googleapis.com/auth/spreadsheets','https://www.googleapis.com/auth/drive.file','https://www.googleapis.com/auth/script.projects','https://www.googleapis.com/auth/script.deployments'].join(' ');
+const GSCOPES=['https://www.googleapis.com/auth/spreadsheets','https://www.googleapis.com/auth/script.projects','https://www.googleapis.com/auth/script.deployments'].join(' ');
 const GCONNECT={
   id(){try{return localStorage.getItem('kesef-gclient')||GCLIENT}catch{return GCLIENT}},
   lib(){if(window.google?.accounts?.oauth2)return Promise.resolve();return new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=()=>res();s.onerror=()=>rej(new Error('lib'));document.head.appendChild(s)})},
@@ -129,7 +133,8 @@ const GCONNECT={
   tokOk(t){return typeof t==='string'&&t.length>20&&/^[\x21-\x7E]+$/.test(t)},
   async apiOnce(tok,url,body,method){const u=url+(url.includes('?')?'&':'?')+'t='+Date.now();const opt={method:method||'POST',cache:'no-store',referrerPolicy:'no-referrer',mode:'cors',credentials:'omit',headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined};let r;try{r=await fetch(u,opt)}catch(err){try{r=await this.xhr(u,opt)}catch(err2){const e=new Error(/script\.googleapis\.com/.test(url)?'scriptnet':/sheets\.googleapis/.test(url)?'sheetsnet':'net');e.cause=err2||err;throw e}}const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch{}if(!r.ok){const e=new Error((j&&j.error&&(j.error.message||j.error.status))||t.slice(0,180)||('http '+r.status));e.status=r.status;throw e}return j},
   xhr(url,opt){return new Promise((resolve,reject)=>{const x=new XMLHttpRequest();x.open(opt.method,url);x.setRequestHeader('Authorization',opt.headers.Authorization);x.setRequestHeader('Content-Type',opt.headers['Content-Type']);x.onload=()=>resolve({ok:x.status>=200&&x.status<300,status:x.status,text:()=>Promise.resolve(x.responseText)});x.onerror=()=>reject(new Error(x.statusText||'Load failed'));x.send(opt.body||null)})},
-  async finish(url){try{await connectNew(url);['kesef-gexec','kesef-gssid','kesef-gpid','kesef-gtok','kesef-gsent'].forEach(k=>sessionStorage.removeItem(k));return}catch(e){const m=String(e&&e.message||e);if(m!=='notjson'&&m!=='server'&&!/Load failed|Failed to fetch|NetworkError/i.test(m))throw e;sessionStorage.setItem('kesef-gexec',url);if(!sessionStorage.getItem('kesef-gsent')){sessionStorage.setItem('kesef-gsent','1');location.assign(url);const err=new Error('allow');err.shown=true;throw err}const er=$('#gErr');if(er)er.innerHTML='הגיליון מוכן. נשאר אישור אחד של גוגל. <a class="btn solid sm" href="'+esc(url)+'">אישור בגוגל</a>';const err=new Error('allow');err.shown=true;throw err}},
+  async revoke(tok){if(!tok)return;try{await fetch('https://oauth2.googleapis.com/revoke?token='+encodeURIComponent(tok),{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'}})}catch{}try{sessionStorage.removeItem('kesef-gtok')}catch{}},
+  async finish(url){try{await connectNew(url);const tok=sessionStorage.getItem('kesef-gtok');['kesef-gexec','kesef-gssid','kesef-gpid','kesef-gtok','kesef-gsent'].forEach(k=>sessionStorage.removeItem(k));await this.revoke(tok);return}catch(e){const m=String(e&&e.message||e);if(m!=='notjson'&&m!=='server'&&!/Load failed|Failed to fetch|NetworkError/i.test(m))throw e;sessionStorage.setItem('kesef-gexec',url);if(!sessionStorage.getItem('kesef-gsent')){sessionStorage.setItem('kesef-gsent','1');location.assign(url);const err=new Error('allow');err.shown=true;throw err}const er=$('#gErr');if(er)er.innerHTML='הגיליון מוכן. נשאר אישור אחד של גוגל. <a class="btn solid sm" href="'+esc(url)+'">אישור בגוגל</a>';const err=new Error('allow');err.shown=true;throw err}},
   explain(e){const m=String(e&&e.message||e);if(m==='noclient')return 'חסר מפתח חיבור לגוגל. מדביקים אותו פעם אחת תחת «הגדרות מתקדמות».';if(m==='popup_closed'||m==='access_denied')return 'האישור בוטל.';if(m==='popup_failed_to_open')return 'האייפון חסם את החלון. מעבירים לעמוד של גוגל.';if(m==='lib'||m==='net'||m==='sheetsnet'||m==='scriptnet'||/Load failed|Failed to fetch|NetworkError/i.test(m))return 'גוגל לא ענתה. האישור שמור, לוחצים שוב.';if(e.status===401||/invalid authentication|unauthenticated|Invalid Credentials/i.test(m)){try{sessionStorage.removeItem('kesef-gtok')}catch{}return 'האישור פג. לוחצים שוב, וגוגל תיפתח.'}if(/has not been used|is disabled|accessNotConfigured|SERVICE_DISABLED/i.test(m))return 'APIOFF';if(/has not enabled the Apps Script API|usersettings|does not have permission|PERMISSION_DENIED/i.test(m))return 'USEROFF';if(m==='allow')return '';if(m==='noexec')return 'הגיליון נוצר, אבל גוגל לא החזירה כתובת חיבור.';if(m==='url')return 'כתובת החיבור לא תקינה. לוחצים שוב על הכפתור.';return 'לא הצלחתי לסיים: '+m.slice(0,180)},
   async continueWith(tok,btn){const er=$('#gErr');if(er)er.textContent='';if(btn){btn.disabled=true;btn.textContent='יוצר את הגיליון…'}
     try{
@@ -159,14 +164,20 @@ const GCONNECT={
 };
 GCONNECT.lib().catch(()=>{});
 
-async function connectNew(url){
+async function connectNew(url,proof){
   url=url.trim();if(!validUrl(url))throw new Error('url');
-  const key=rid(24);const res=await Sync.call({action:'pair'},url,key);
+  const key=rid(24);const res=await Sync.call({action:'pair',proof:proof||''},url,key);
   if(!res||!res.ok)throw new Error(res&&res.err||'server');
   await startSync(url,key,true,res.sheet,res.v);
 }
 async function connectJoin(code,merge){
   const o=dec(code);if(!o)throw new Error('code');
+  if(o.invite){
+    const res=await Sync.call({action:'redeem',code:o.c},o.u,'');
+    if(!res||!res.ok||!res.key)throw new Error(res&&res.err||'code');
+    await startSync(o.u,res.key,merge&&!res.ro,res.sheet,res.v,!!res.ro);
+    return;
+  }
   const res=await Sync.call({action:'ping'},o.u,o.k);
   if(!res||!res.ok)throw new Error(res&&res.err||'server');
   const ro=!!(res.ro||o.r);

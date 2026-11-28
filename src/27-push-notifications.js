@@ -2,7 +2,7 @@
 const b64u=buf=>bufToB64(buf instanceof ArrayBuffer?buf:buf.buffer.slice(buf.byteOffset,buf.byteOffset+buf.byteLength)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const b64uStr=s=>b64u(new TextEncoder().encode(s));
 const fromB64u=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return new Uint8Array(b64ToBuf(s))};
-async function saveSyncInfo(){if(SY.on)try{await IDB.put('sync',{url:SY.url,key:SY.key,dev:ui.dev})}catch{}}
+async function saveSyncInfo(){try{if(SY.on)await IDB.put('sync',{url:SY.url,dev:ui.dev});else await IDB.del('sync')}catch{}}
 const PUSH={
   supported(){return 'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window&&!!window.crypto?.subtle},
   ios(){return /iPhone|iPad|iPod/.test(navigator.userAgent)},

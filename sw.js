@@ -1,5 +1,5 @@
-const C='kesef-v75';
-const A=['./','./index.html','./app.css?v=75','./app.js?v=75','./compat.js?v=75','./manifest.webmanifest','./icon-192-2.png','./icon-512-2.png','./apple-touch-icon-2.png'];
+const C='kesef-v76';
+const A=['./','./index.html','./app.css?v=76','./app.js?v=76','./compat.js?v=76','./early.js?v=76','./manifest.webmanifest','./icon-192-2.png','./icon-512-2.png','./apple-touch-icon-2.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(A)));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{
@@ -27,11 +27,7 @@ self.addEventListener('fetch',e=>{
 
 function idbGet(k){return new Promise(res=>{try{const r=indexedDB.open('kesef',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>{try{const q=r.result.transaction('kv','readonly').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)}catch(e){res(null)}};r.onerror=()=>res(null)}catch(e){res(null)}})}
 self.addEventListener('push',e=>{e.waitUntil((async()=>{
-  let items=[];
-  try{const s=await idbGet('sync');if(s&&s.url){const r=await fetch(s.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'notifs',key:s.key,dev:s.dev})});const j=await r.json();if(j&&j.ok&&Array.isArray(j.items))items=j.items}}catch(err){}
-  if(!items.length)items=[{title:'הכסף שלי',body:'יש עדכון חדש באפליקציה'}];
-  const show=items.length>4?items.slice(-3).concat([{title:'הכסף שלי',body:'ועוד '+(items.length-3)+' עדכונים'}]):items;
-  for(const n of show){await self.registration.showNotification(String(n.title||'הכסף שלי'),{body:String(n.body||''),icon:'icon-192-2.png',badge:'icon-192-2.png',dir:'rtl',lang:'he',data:{type:n.type||''}})}
+  await self.registration.showNotification('הכסף שלי',{body:'יש עדכון חדש באפליקציה',icon:'icon-192-2.png',badge:'icon-192-2.png',dir:'rtl',lang:'he'});
 })())});
 self.addEventListener('notificationclick',e=>{e.notification.close();const t=e.notification.data&&e.notification.data.type;
   const url=new URL(t==='msg'?'./#msgs':t==='budget'?'./#home':'./#tx',self.registration.scope).href;

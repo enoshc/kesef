@@ -10,10 +10,10 @@ function updCard(){
   if(SY.auto)return `<div class="card"><h2>עדכונים אוטומטיים לסקריפט</h2><p class="hint">הסקריפט בגיליון מושך לבד את הגרסה העדכנית מ־GitHub, פעם בשעה (עכשיו גרסה ${SY.sv||''}). אין צורך להעתיק קוד בכל עדכון.</p><div class="btnrow"><button class="btn sm" data-act="gs-reload">משוך עכשיו את הגרסה האחרונה</button></div></div>`;
   if(!(SY.sv&&SY.sv<GSV))return '';
   const what=[SY.sv<3?'תמונות והודעות':'',SY.sv<5?'הערות ותגיות':'',SY.sv<18?'סיכום שבועי וחודשי בהתראות':'',SY.sv<8?'התראות בטלפון':'',SY.sv<9?'קליטה אוטומטית של חיובים מההודעות':'',SY.sv<13?'זיכויים שמקטינים את ההוצאה, העברות בין החשבונות שלך, תיבת "לבדיקה", הוספה בקול עם סירי, וידג׳ט למסך הבית, שותף לצפייה בלבד ועדכונים אוטומטיים':'',SY.sv<14?'תקציב בסכום קבוע, כמה מקדישים לכל קטגוריה':''].filter(Boolean).join(', ');
-  const auto=ui.gsMode!=='full';
+  const auto=ui.gsMode==='auto';
   return `<div class="card"><h2>עדכון הסקריפט בגיליון</h2><p class="hint">יש גרסה חדשה, עם ${what}. עד שתעדכן, חלק מהדברים נשמרים רק במכשיר. מעדכנים פעם אחת, ממכשיר אחד.</p>
 <div class="seg full" id="gsMode" style="margin-bottom:10px"><button type="button" data-v="auto" aria-pressed="${auto}">עדכונים אוטומטיים מעכשיו</button><button type="button" data-v="full" aria-pressed="${!auto}">רק הפעם</button></div>
-${auto?`<p class="hint">מדביקים קוד קצר אחד, ומשם הסקריפט מתעדכן לבד מ־GitHub. זו הפעם האחרונה שצריך להעתיק קוד.</p><p class="hint"><b>חשוב לדעת:</b> מי שיכול לשנות את הקוד במאגר (enoshc/kesef) יכול להריץ קוד בחשבון הגוגל שלך עם אותן הרשאות שנתת לסקריפט: הגיליון, תיקיית הקבלות ושליחת מיילים. בחר בזה רק אם אתה סומך על מי שמנהל את המאגר. אפשר לחזור לקוד המלא בכל רגע.</p>${STEPS('<button class="btn solid sm" data-act="copy-loader">העתק את קוד הטעינה</button>')}`
+${auto?`<p class="hint">מדביקים קוד קצר אחד, והסקריפט ירוץ רק אם הוא תואם בדיוק לגרסה החתומה בקוד הזה. עדכון אחר כך דורש להדביק שוב. מי שיכול לשנות את המאגר לא יכול להריץ קוד אחר בחשבון הגוגל שלך בלי שתדביק loader חדש.</p>${STEPS('<button class="btn solid sm" data-act="copy-loader">העתק את קוד הטעינה</button>')}`
 :`<p class="hint">הקוד המלא, כמו עד היום. בעדכון הבא תצטרך להעתיק שוב.</p>${STEPS('<button class="btn solid sm" data-act="copy-gs">העתק את הקוד החדש</button>')}`}
 <button class="btn sm" data-act="sync-now">בדוק שוב</button></div>`}
 function siriCard(){
@@ -34,8 +34,6 @@ const fmt = n => (n < 0 ? "−" : "") + "₪" + Math.round(Math.abs(n)).toLocale
 let d = null;
 // המפתח נשלח בגוף הבקשה ולא בכתובת, כדי שלא יישמר ביומנים
 try { const r = new Request(URL_); r.method = "POST"; r.headers = {"Content-Type": "text/plain;charset=utf-8"}; r.body = JSON.stringify({action: "summary", w: TOK}); d = await r.loadJSON(); } catch (e) {}
-// סקריפט ישן בגיליון שעוד לא מכיר את הבקשה הזו
-if (!d || !d.ok) { try { d = await new Request(URL_ + "?w=" + encodeURIComponent(TOK)).loadJSON(); } catch (e) {} }
 const w = new ListWidget();
 w.backgroundColor = new Color("#00a862");
 w.url = APP;
@@ -70,14 +68,21 @@ ${old?'<p class="hint bad">צריך קודם לעדכן את הסקריפט בג
 <li><div><b>סקריפט חדש</b><p>ב־Scriptable לוחצים <kbd>+</kbd>, מדביקים את הקוד ומשנים את השם ל"הכסף שלי".</p><div class="btnrow"><button class="btn solid sm" data-act="wt-copy">העתק את הקוד</button></div></div></li>
 <li><div><b>מוסיפים למסך הבית</b><p>לחיצה ארוכה על מסך הבית ← <kbd>+</kbd> ← Scriptable ← בוחרים גודל ← לחיצה על הוידג׳ט ← <kbd>Script</kbd>: הכסף שלי.</p></div></li></ol>
 <p class="hint">הקוד כולל מפתח שמאפשר רק לקרוא את סיכום החודש, בלי פרטי תנועות. אם הוא הגיע למישהו אחר, החלף אותו.</p><div class="btnrow"><button class="btn danger sm" data-act="wt-rotate">החלף מפתח</button></div>`}</div>`}
-const joinUrl=ro=>APP_URL+'#join='+inviteCode(ro);
+const joinUrl=ro=>APP_URL+'#join='+(INV.live&&INV.liveRo===!!ro&&INV.liveExp>Date.now()?INV.live:'');
+async function currentInvite(ro){
+  if(INV.live&&INV.liveRo===!!ro&&INV.liveExp>Date.now())return INV.live;
+  const r=await Sync.call({action:'invite',ro:!!ro});
+  if(r&&r.ok&&r.code){INV.live=encInvite(SY.url,r.code);INV.liveRo=!!ro;INV.liveExp=+r.exp||Date.now()+48*3600*1000;return INV.live}
+  if(r&&r.err==='action')return inviteCode(!!ro);
+  throw new Error(r&&r.err||'server');
+}
 function partnerCard(){
-  const ro=INV.mode==='ro',old=SY.sv&&SY.sv<GSV,code=ro?(INV.vkey?inviteCode(true):''):inviteCode(false);
-  return `<div class="card"><h2>הוספת שותף</h2><p class="hint">שולחים קוד או קישור למי שמנהל איתך את החשבון. ${ro?'עם קוד לצפייה בלבד רואים הכול, אבל לא יכולים להוסיף או לשנות. מתאים להורים, לרואה חשבון או למי שרק רוצה לעקוב.':'מי שיש לו את הקוד יכול לראות ולשנות את הנתונים, אז שלח אותו רק למי שאתה סומך עליו.'}</p>
+  const ro=INV.mode==='ro',old=SY.sv&&SY.sv<GSV,code=(INV.live&&INV.liveRo===ro&&INV.liveExp>Date.now())?INV.live:'';
+  return `<div class="card"><h2>הוספת שותף</h2><p class="hint">שולחים קוד או קישור למי שמנהל איתך את החשבון. הקוד חד־פעמי ותקף 48 שעות, ואז צריך ליצור חדש. ${ro?'עם קוד לצפייה בלבד רואים את התנועות, אבל לא מוסיפים, לא משנים ולא מקבלים התראות חיות.':'מי שמממש את הקוד יכול לראות ולשנות, אז שלח אותו רק למי שאתה סומך עליו.'}</p>
 <div class="seg full" id="invMode" style="margin-bottom:10px"><button type="button" data-v="full" aria-pressed="${!ro}">יכול לערוך</button><button type="button" data-v="ro" aria-pressed="${ro}">צפייה בלבד</button></div>
-${ro&&old?'<p class="hint bad">צפייה בלבד דורשת לעדכן קודם את הסקריפט בגיליון (למעלה).</p>':ro&&!INV.vkey?'<div class="btnrow"><button class="btn solid sm" data-act="vk-get">צור קוד לצפייה</button></div>':`<textarea class="field code" readonly rows="3" id="invTxt">${esc(code)}</textarea>
-<div class="btnrow"><button class="btn solid" data-act="share-code">שלח</button><button class="btn" data-act="copy-code">העתק קוד</button><button class="btn" data-act="inv-qr">${INV.qr?'הסתר':'הצג'} קוד QR</button>${ro?'<button class="btn danger sm" data-act="vk-rotate">בטל קודים קודמים</button>':''}</div>
-${INV.qr?`<div class="qrbox" id="qrBox" aria-label="קוד QR להצטרפות"></div><p class="hint" style="text-align:center">סורקים במצלמה של הטלפון השני. באייפון: אם האפליקציה כבר במסך הבית, הקוד יועתק ומדביקים אותו בה.</p>`:''}`}</div>`}
+${ro&&old?'<p class="hint bad">צפייה בלבד דורשת לעדכן קודם את הסקריפט בגיליון (למעלה).</p>':`<textarea class="field code" readonly rows="3" id="invTxt" placeholder="לוחצים על «צור קוד»">${esc(code)}</textarea>
+<div class="btnrow"><button class="btn solid" data-act="inv-mint">צור קוד</button><button class="btn" data-act="share-code"${code?'':' disabled'}>שלח</button><button class="btn" data-act="copy-code"${code?'':' disabled'}>העתק קוד</button><button class="btn" data-act="inv-qr"${code?'':' disabled'}>${INV.qr?'הסתר':'הצג'} קוד QR</button><button class="btn danger sm" data-act="rotate-key">החלף מפתח חיבור</button></div>
+${INV.qr&&code?`<div class="qrbox" id="qrBox" aria-label="קוד QR להצטרפות"></div><p class="hint" style="text-align:center">סורקים במצלמה של הטלפון השני. באייפון: אם האפליקציה כבר במסך הבית, הקוד יועתק ומדביקים אותו בה.</p>`:''}`}</div>`}
 async function drawQR(){const box=$('#qrBox');if(!box)return;try{if(!window.qrcode)await new Promise((res,rej)=>{const s=document.createElement('script');s.src='qrcode.js';s.onload=res;s.onerror=rej;document.head.appendChild(s)});
   const q=qrcode(0,'L');q.addData(joinUrl(INV.mode==='ro'));q.make();box.innerHTML=q.createSvgTag({cellSize:6,margin:3,scalable:true})}catch{box.textContent='לא הצלחתי ליצור קוד QR. שלח את הקוד בהודעה.'}}
 Object.assign(ACT,{
@@ -92,10 +97,10 @@ Object.assign(ACT,{
 });
 $('#syncBody').addEventListener('click',e=>{const g=e.target.closest('#gsMode button');if(g){ui.gsMode=g.dataset.v;renderSync();return}
   const m=e.target.closest('#invMode button');if(m){INV.mode=m.dataset.v;renderSync();if(INV.qr)drawQR()}});
-function takeGsHash(){const m=location.hash.match(/^#gs=([^&]+)/);if(!m)return false;let u='';try{u=decodeURIComponent(m[1])}catch{}history.replaceState(null,'',location.pathname+'#sync');
+function takeGsHash(){const raw=location.hash.length>1?location.hash.slice(1):'';const q=new URLSearchParams(raw);const gs=q.get('gs')||'';if(!gs&&!/^gs=/.test(raw))return false;let u=gs;try{if(!u){const m=raw.match(/^gs=([^&]+)/);u=m?decodeURIComponent(m[1]):''}}catch{}const p=q.get('p')||'';history.replaceState(null,'',location.pathname+'#sync');
   if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u))return false;
   if(SY.on){toast('המכשיר כבר מחובר לגיליון. כדי להחליף, קודם מנתקים בהגדרות הסנכרון');return true}
-  try{sessionStorage.setItem('kesef-url',u)}catch{}
+  try{sessionStorage.setItem('kesef-url',u);if(p)sessionStorage.setItem('kesef-proof',p)}catch{}
   setTimeout(async()=>{route();if(!(await ask('לחבר את הגיליון שיצרת?','האפליקציה תשמור את הנתונים בגיליון שממנו לחצת על הקישור. אשר רק אם יצרת את הגיליון הזה בעצמך עכשיו.','חבר')))return;const b=document.querySelector('[data-act="connect"]');if(b)ACT.connect(b)},350);return true}
-function takeJoinHash(){const m=location.hash.match(/^#join=(KSF1\.[A-Za-z0-9_-]+)/);if(!m)return false;try{sessionStorage.setItem('kesef-join',m[1])}catch{}history.replaceState(null,'',location.pathname+'#sync');return true}
+function takeJoinHash(){const m=location.hash.match(/^#join=(KSF[12]\.[A-Za-z0-9_-]+)/);if(!m)return false;try{sessionStorage.setItem('kesef-join',m[1])}catch{}history.replaceState(null,'',location.pathname+'#sync');return true}
 

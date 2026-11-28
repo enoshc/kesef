@@ -9,7 +9,7 @@ var CFG = 'הגדרות';
 var H = ['תאריך', 'סוג', 'סכום', 'קטגוריה', 'תיאור', 'קבלה', 'נמחק', 'id', 'catId', 'img', 'u', 's', 'הערה', 'תגיות', 'x'];
 var C = {d: 0, t: 1, a: 2, cn: 3, n: 4, rc: 5, del: 6, id: 7, c: 8, img: 9, u: 10, s: 11, note: 12, tags: 13, x: 14};
 var TECH = C.s - C.id + 1;
-var VERSION = 18;
+var VERSION = 19;
 var AUTO_ = function () { return typeof KESEF_AUTO !== 'undefined' && !!KESEF_AUTO; };
 var DEVS = 'מכשירים';
 var DH = ['dev', 'name', 'endpoint', 'pub', 'prefs', 'tokens', 'queue', 'updated'];
@@ -20,23 +20,25 @@ var KINDS = {
     vis: function (it) { return [new Date(it.ts), safe_(it.by), safe_(it.text), '', it.del ? 'כן' : '']; }}
 };
 
+function pinned_() {
+  var auto = typeof KESEF_AUTO !== 'undefined' && !!KESEF_AUTO;
+  return !auto || (typeof KESEF_SHA === 'string' && KESEF_SHA.length > 20);
+}
 function doGet(e) {
-  var q = (e && e.parameter) || {};
-  if (q.w) { try { return out_(summary_(String(q.w))); } catch (err) { return out_({ok: false, err: 'server'}); } }
-  if (q.tok && q.q) return ingestLocked_({action: 'quick', tok: q.tok, text: q.q, src: q.src || 'Siri'});
-  if (q.tok) return ingestLocked_({tok: q.tok, text: q.text || q.message || '', src: q.src || ''});
+  if (!pinned_()) return out_({ok: false, err: 'pin'});
   return out_({ok: true, app: 'kesef', v: VERSION, auto: AUTO_()});
 }
 
 function ingestLocked_(req) {
   var lock = LockService.getScriptLock();
   try { lock.waitLock(25000); } catch (err) { return out_({ok: false, err: 'busy'}); }
-  try { return out_(req.action === 'quick' ? quick_(req) : ingest_(req)); } catch (err) { return out_({ok: false, err: 'server', msg: String(err && err.message || err)}); } finally { lock.releaseLock(); }
+  try { return out_(req.action === 'quick' ? quick_(req) : ingest_(req)); } catch (err) { return out_({ok: false, err: 'server'}); } finally { lock.releaseLock(); }
 }
 
 function doPost(e) {
   var req;
   try { req = JSON.parse(e.postData.contents); } catch (err) { return out_({ok: false, err: 'bad_json'}); }
+  if (!pinned_()) return out_({ok: false, err: 'pin'});
   if (req && (req.action === 'ingest' || req.action === 'quick')) return ingestLocked_(req);
   if (req && req.action === 'summary') { try { return out_(summary_(String(req.w || ''))); } catch (err) { return out_({ok: false, err: 'server'}); } }
   var props = PropertiesService.getScriptProperties();
@@ -44,20 +46,33 @@ function doPost(e) {
   try { lock.waitLock(25000); } catch (err) { return out_({ok: false, err: 'busy'}); }
   try {
     var key = props.getProperty('KEY');
+    if (req.action === 'redeem') return out_(redeem_(req));
     if (req.action === 'pair') {
+      if (tooFast_('pair', 30, 3600)) return out_({ok: false, err: 'busy'});
       if (!req.key || String(req.key).length < 16) return out_({ok: false, err: 'bad_key'});
       if (key && key !== req.key) return out_({ok: false, err: 'paired'});
+      var proof = props.getProperty('PAIR');
+      if (proof && String(req.proof || '') !== proof) return out_({ok: false, err: 'proof'});
       props.setProperty('KEY', String(req.key));
+      props.deleteProperty('PAIR');
       setup_();
       return out_({ok: true, v: VERSION, now: Date.now(), sheet: SpreadsheetApp.getActive().getUrl()});
     }
     var vkey = props.getProperty('VKEY'), ro = !!(vkey && req.key && req.key === vkey);
     if (!key || (req.key !== key && !ro)) return out_({ok: false, err: 'key'});
-    if (ro && ['ping', 'sync', 'push-reg', 'push-prefs', 'push-unreg', 'push-test', 'notifs'].indexOf(req.action) < 0) return out_({ok: false, err: 'ro'});
+    if (ro && ['ping', 'sync'].indexOf(req.action) < 0) return out_({ok: false, err: 'ro'});
     if (ro && req.action === 'sync') { req.tx = []; req.items = []; req.cfg = null; }
     if (req.action === 'ping') return out_({ok: true, v: VERSION, now: Date.now(), sheet: ro ? '' : SpreadsheetApp.getActive().getUrl(), ro: ro, auto: AUTO_()});
-    if (req.action === 'sync') { try { cleanupOld_(); } catch (e) {} var so = sync_(req); so.ro = ro; so.auto = AUTO_(); if (ro) so.sheet = ''; return out_(so); }
-    if (req.action === 'view-key') return out_(tokenOf_('VKEY', req.rotate, 32));
+    if (req.action === 'sync') { try { cleanupOld_(); } catch (e) {} var so = sync_(req); so.ro = ro; so.auto = AUTO_(); if (ro) { so.sheet = ''; so.ib = null; } return out_(so); }
+    if (req.action === 'invite') return out_(invite_(req));
+    if (req.action === 'rotate-key') {
+      var nk = String(req.newKey || '');
+      if (!/^[a-z0-9]{20,40}$/.test(nk)) return out_({ok: false, err: 'bad_key'});
+      props.setProperty('KEY', nk);
+      dropInvites_();
+      return out_({ok: true, v: VERSION});
+    }
+    if (req.action === 'view-key') { if (req.rotate) dropInvites_(); return out_(tokenOf_('VKEY', req.rotate, 32)); }
     if (req.action === 'widget-token') return out_(tokenOf_('WTOK', req.rotate, 24));
     if (req.action === 'reload') { if (typeof KESEF_RELOAD === 'function') KESEF_RELOAD(); return out_({ok: true, v: VERSION, auto: AUTO_()}); }
     if (req.action === 'push-reg') return out_(pushReg_(req));
@@ -70,7 +85,7 @@ function doPost(e) {
     if (req.action === 'ib') return out_(ibSave_(req));
     return out_({ok: false, err: 'action'});
   } catch (err) {
-    return out_({ok: false, err: 'server', msg: String(err && err.message || err)});
+    return out_({ok: false, err: 'server'});
   } finally {
     lock.releaseLock();
   }
@@ -79,6 +94,54 @@ function doPost(e) {
 function out_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
+
+
+function tooFast_(name, max, sec) {
+  try {
+    var cache = CacheService.getScriptCache(), k = 'rl_' + name, n = +(cache.get(k) || 0);
+    if (n >= max) return true;
+    cache.put(k, String(n + 1), sec);
+  } catch (e) {}
+  return false;
+}
+function dropInvites_() {
+  var props = PropertiesService.getScriptProperties(), keys = props.getKeys();
+  for (var i = 0; i < keys.length; i++) if (keys[i].indexOf('INV_') === 0) props.deleteProperty(keys[i]);
+}
+function pairProof_() {
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty('KEY')) return '';
+  var p = props.getProperty('PAIR');
+  if (!p) { p = Utilities.getUuid().replace(/-/g, ''); props.setProperty('PAIR', p); }
+  return p;
+}
+function invite_(req) {
+  var props = PropertiesService.getScriptProperties();
+  var code = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').slice(0, 32);
+  var exp = Date.now() + 48 * 3600 * 1000;
+  if (req.ro && !props.getProperty('VKEY')) tokenOf_('VKEY', false, 32);
+  props.setProperty('INV_' + code, JSON.stringify({exp: exp, ro: !!req.ro}));
+  var keys = props.getKeys(), now = Date.now();
+  for (var i = 0; i < keys.length; i++) {
+    if (keys[i].indexOf('INV_') !== 0 || keys[i] === 'INV_' + code) continue;
+    try { if ((JSON.parse(props.getProperty(keys[i]) || '{}').exp || 0) < now) props.deleteProperty(keys[i]); } catch (e2) { props.deleteProperty(keys[i]); }
+  }
+  return {ok: true, v: VERSION, code: code, exp: exp};
+}
+function redeem_(req) {
+  if (tooFast_('redeem', 40, 3600)) return {ok: false, err: 'busy'};
+  var props = PropertiesService.getScriptProperties(), code = String(req.code || '').replace(/[^a-f0-9]/gi, '');
+  if (code.length < 20) return {ok: false, err: 'code'};
+  var raw = props.getProperty('INV_' + code);
+  props.deleteProperty('INV_' + code);
+  var rec = null;
+  try { rec = JSON.parse(raw || 'null'); } catch (e) {}
+  if (!rec || !(rec.exp > Date.now())) return {ok: false, err: 'code'};
+  var k = rec.ro ? props.getProperty('VKEY') : props.getProperty('KEY');
+  if (!k) return {ok: false, err: 'code'};
+  return {ok: true, v: VERSION, key: k, ro: !!rec.ro, sheet: rec.ro ? '' : SpreadsheetApp.getActive().getUrl()};
+}
+
 
 function tokenOf_(name, rotate, len) {
   var props = PropertiesService.getScriptProperties();
@@ -134,8 +197,7 @@ function ibPull_() {
     var msg = /<ErrorMessage>([^<]*)/.exec(head);
     return {ok: false, err: 'ib_flex', msg: msg ? String(msg[1]).slice(0, 180) : 'no_ref'};
   }
-  var url = /<Url>([^<]+)<\/Url>/.exec(head);
-  var get = (url ? url[1] : base + 'GetStatement') + '?t=' + encodeURIComponent(tok) + '&q=' + code[1] + '&v=3';
+  var get = base + 'GetStatement?t=' + encodeURIComponent(tok) + '&q=' + code[1] + '&v=3';
   var body = '', nav = null;
   for (var n = 0; n < 4 && !nav; n++) {
     if (n) Utilities.sleep(3000);
@@ -293,6 +355,8 @@ function sync_(req) {
   var imgs = {}, append = [], sent = {};
   (req.tx || []).forEach(function (t) {
     if (!t || !t.id) return;
+    t.id = String(t.id).slice(0, 64);
+    if ((+t.u || 0) > now) t.u = now;
     var row = toRow_(t, now, imgs), at = idx[t.id];
     if (at !== undefined) {
       if (t.x === undefined) row.vals[C.x] = data[at][C.x] || '';
@@ -465,7 +529,8 @@ function kesefConnect() {
   var url = '';
   try { url = ScriptApp.getService().getUrl() || ''; } catch (e) {}
   var ok = /\/exec$/.test(url);
-  var link = ok ? KESEF_APP_URL + '#gs=' + encodeURIComponent(url) : '';
+  var proof = ok ? pairProof_() : '';
+  var link = ok ? KESEF_APP_URL + '#gs=' + encodeURIComponent(url) + (proof ? '&p=' + encodeURIComponent(proof) : '') : '';
   var esc = function (t) { return String(t).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); };
   var css = '<style>body{font:15px/1.6 Arial,sans-serif;direction:rtl;margin:0;padding:4px 6px;color:#14201a}' +
     'a.btn{display:block;text-align:center;background:#00a862;color:#fff;text-decoration:none;font-weight:700;padding:12px;border-radius:999px;margin:12px 0}' +

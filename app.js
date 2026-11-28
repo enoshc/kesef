@@ -104,21 +104,44 @@ let S=blank(),sample=false,hist=[];
 let SY={on:false,url:'',key:'',since:0,dirty:[],idirty:[],cfgDirty:false,last:0,err:'',sheet:'',sv:0};
 const wide=matchMedia('(min-width:900px)').matches;
 const ui={view:'home',cur:nowYm,scope:'month',typeF:'all',catF:'',tagF:'',q:'',sortK:'d',sortD:-1,mode:wide?'grid':'list',me:'',dev:'',read:0,ss:{int:8,idle:0,info:true},bg:{mode:'hero',int:10},push:{on:false,cov:0,prefs:{tx:true,msg:true,budget:true,rec:true,bank:true,week:false,month:true}}};
+function applyUi(u){
+  if(!u)return;
+  if(u.mode==='list'||u.mode==='grid')ui.mode=u.mode;
+  ui.me=String(u.me||'').slice(0,40);ui.dev=String(u.dev||'');ui.read=+u.read||0;
+  if(u.ss)ui.ss={int:clamp(+u.ss.int||8,3,120),idle:clamp(+u.ss.idle||0,0,60),info:u.ss.info!==false};
+  if(u.push&&typeof u.push==='object')ui.push={on:!!u.push.on,cov:+u.push.cov||0,prefs:{tx:u.push.prefs?.tx!==false,msg:u.push.prefs?.msg!==false,budget:u.push.prefs?.budget!==false,rec:u.push.prefs?.rec!==false,bank:u.push.prefs?.bank!==false,week:u.push.prefs?.week===true,month:u.push.prefs?.month!==false}};
+  if(u.bg)ui.bg={mode:['hero','app','off'].includes(u.bg.mode)?u.bg.mode:'hero',int:clamp(+u.bg.int||10,3,300)};
+}
+function uiSnap(){return {mode:ui.mode,me:ui.me,dev:ui.dev,read:ui.read,ss:ui.ss,bg:ui.bg,push:ui.push}}
+function applySnapshot(data){
+  if(!data||typeof data!=='object')return;
+  if(data.S)S=norm(data.S);
+  if(data.SY&&typeof data.SY==='object')SY={...SY,...data.SY,dirty:Array.isArray(data.SY.dirty)?data.SY.dirty:[],idirty:Array.isArray(data.SY.idirty)?data.SY.idirty:[]};
+  applyUi(data.ui);sample=false;
+}
 function load(){
+  let rawV=null;try{rawV=localStorage.getItem('kesef-vault-v1')}catch{}
+  if(rawV){window.__kesefSealed=true;LOCK.boxRaw=rawV;try{LOCK.box=JSON.parse(rawV)}catch{LOCK.box=null}S=blank();sample=false;return}
   let raw=null;try{raw=localStorage.getItem(LS)}catch{}
   if(raw){try{S=norm(JSON.parse(raw));sample=false}catch{S=norm(sampleData());sample=true}}else{S=norm(sampleData());sample=true}
   try{const y=JSON.parse(localStorage.getItem(LSY)||'null');if(y&&typeof y==='object')SY={...SY,...y,dirty:Array.isArray(y.dirty)?y.dirty:[],idirty:Array.isArray(y.idirty)?y.idirty:[]}}catch{}
-  try{const u=JSON.parse(localStorage.getItem(LSU)||'null');if(u){if(u.mode==='list'||u.mode==='grid')ui.mode=u.mode;ui.me=String(u.me||'').slice(0,40);ui.dev=String(u.dev||'');ui.read=+u.read||0;if(u.ss)ui.ss={int:clamp(+u.ss.int||8,3,120),idle:clamp(+u.ss.idle||0,0,60),info:u.ss.info!==false};if(u.push&&typeof u.push==='object')ui.push={on:!!u.push.on,cov:+u.push.cov||0,prefs:{tx:u.push.prefs?.tx!==false,msg:u.push.prefs?.msg!==false,budget:u.push.prefs?.budget!==false,rec:u.push.prefs?.rec!==false,bank:u.push.prefs?.bank!==false,week:u.push.prefs?.week===true,month:u.push.prefs?.month!==false}};if(u.bg)ui.bg={mode:['hero','app','off'].includes(u.bg.mode)?u.bg.mode:'hero',int:clamp(+u.bg.int||10,3,300)}}}catch{}
+  try{applyUi(JSON.parse(localStorage.getItem(LSU)||'null'))}catch{}
   if(!/^[a-z0-9]{8,}$/.test(ui.dev))ui.dev=rid(10);
   try{const ib=JSON.parse(localStorage.getItem('kesef-ib')||'null');if(ib&&isFinite(+ib.v))S.ib=normIb(ib)}catch{}
   try{localStorage.removeItem('kesef-bn')}catch{}
 }
 let saveT=null,storageOk=true;
 function persist(){clearTimeout(saveT);saveT=setTimeout(persistNow,150)}
-function persistNow(){
-  try{if(!sample)localStorage.setItem(LS,JSON.stringify(S));localStorage.setItem(LSY,JSON.stringify(SY));localStorage.setItem(LSU,JSON.stringify({mode:ui.mode,me:ui.me,dev:ui.dev,read:ui.read,ss:ui.ss,bg:ui.bg,push:ui.push}));storageOk=true}
+function persistPlain(){
+  try{if(!sample)localStorage.setItem(LS,JSON.stringify(S));localStorage.setItem(LSY,JSON.stringify(SY));localStorage.setItem(LSU,JSON.stringify(uiSnap()));storageOk=true}
   catch{storageOk=false}
   chrome();
+}
+function persistNow(){
+  clearTimeout(saveT);
+  if(window.__kesefSealed&&!(LOCK&&LOCK.aes))return;
+  const job=LOCK&&LOCK.aes?LOCK.writeVault():Promise.resolve().then(persistPlain);
+  window.__persist=Promise.resolve(window.__persist).then(()=>job).catch(()=>{storageOk=false});
 }
 window.addEventListener('pagehide',persistNow);
 
@@ -279,6 +302,9 @@ function errText(e){
   const m=String(e&&e.message||e);
   if(m==='notjson')return 'הכתובת לא מחזירה נתונים. בדוק שבפריסה נבחר Who has access: Anyone ושהדבקת את כתובת ה־Web app.';
   if(m==='key')return 'קוד ההצטרפות לא מתאים לגיליון הזה.';
+  if(m==='code')return 'קוד ההצטרפות לא בתוקף. צריך קוד חדש: הוא חד־פעמי ול־48 שעות.';
+  if(m==='pin')return 'הסקריפט בגיליון מושך קוד לא חתום מ־GitHub. מדביקים פעם אחת את קוד הטעינה המעודכן (או את הקוד המלא).';
+  if(m==='proof')return 'צריך לחבר מהתפריט בגיליון: הכסף שלי ← חיבור לאפליקציה. הכתובת לבד לא מספיקה.';
   if(m==='paired')return 'הגיליון הזה כבר מחובר לחשבון. כדי להצטרף אליו צריך קוד הצטרפות מהמכשיר הראשון.';
   if(m==='busy')return 'הגיליון עסוק כרגע, ננסה שוב בעוד רגע.';
   if(m==='server')return 'שגיאה בסקריפט של הגיליון. נסה לפרוס אותו מחדש.';
@@ -341,9 +367,10 @@ function setSync(st){syncState=SY.on?st:'off';chrome();if(ui.view!=='sync')retur
 let renderedSv=-1;
 function agoText(ms){if(!ms)return 'עוד לא';const s=Math.round((Date.now()-ms)/1000);if(s<60)return 'הרגע';const m=Math.round(s/60);if(m<60)return `לפני ${m} דק׳`;const h=Math.round(m/60);if(h<24)return `לפני ${h} שע׳`;return new Date(ms).toLocaleDateString('he-IL')}
 const enc=o=>'KSF1.'+btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-function dec(code){const s=String(code||'').replace(/\s+/g,'');const m=s.match(/KSF1\.([A-Za-z0-9_-]+)/);if(!m)return null;try{let b=m[1].replace(/-/g,'+').replace(/_/g,'/');while(b.length%4)b+='=';const o=JSON.parse(decodeURIComponent(escape(atob(b))));return o&&o.u&&o.k?o:null}catch{return null}}
+const encInvite=(u,c)=>'KSF2.'+btoa(unescape(encodeURIComponent(JSON.stringify({u,c})))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+function dec(code){const s=String(code||'').replace(/\s+/g,'');const m=s.match(/KSF([12])\.([A-Za-z0-9_-]+)/);if(!m)return null;try{let b=m[2].replace(/-/g,'+').replace(/_/g,'/');while(b.length%4)b+='=';const o=JSON.parse(decodeURIComponent(escape(atob(b))));if(!o||!o.u)return null;if(m[1]==='2')return o.c?{u:o.u,c:String(o.c),invite:1}:null;return o.k?o:null}catch{return null}}
 const inviteCode=ro=>ro?enc({u:SY.url,k:INV.vkey,r:1}):enc({u:SY.url,k:SY.key});
-const INV={vkey:'',mode:'full',qr:false};
+const INV={vkey:'',mode:'full',qr:false,live:'',liveRo:false,liveExp:0};
 const validUrl=u=>/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(u);
 function urlProblem(u){
   if(!/^https:\/\/script\.google\.com\//.test(u))return 'זו לא כתובת של Apps Script. היא צריכה להתחיל ב־https://script.google.com';
@@ -356,7 +383,7 @@ const CONNECT_HELP='לא הצלחתי להתחבר לגיליון. בדוק שב
 
 /* מפתח החיבור לגוגל (OAuth Web client) של האפליקציה. הוא ציבורי מטבעו ועובד רק מ-enoshc.github.io */
 const GCLIENT='446809550402-id5fiql1pdlipru1cqc9fnqjn1nl80n5.apps.googleusercontent.com';
-const GSCOPES=['https://www.googleapis.com/auth/spreadsheets','https://www.googleapis.com/auth/drive.file','https://www.googleapis.com/auth/script.projects','https://www.googleapis.com/auth/script.deployments'].join(' ');
+const GSCOPES=['https://www.googleapis.com/auth/spreadsheets','https://www.googleapis.com/auth/script.projects','https://www.googleapis.com/auth/script.deployments'].join(' ');
 const GCONNECT={
   id(){try{return localStorage.getItem('kesef-gclient')||GCLIENT}catch{return GCLIENT}},
   lib(){if(window.google?.accounts?.oauth2)return Promise.resolve();return new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=()=>res();s.onerror=()=>rej(new Error('lib'));document.head.appendChild(s)})},
@@ -367,7 +394,8 @@ const GCONNECT={
   tokOk(t){return typeof t==='string'&&t.length>20&&/^[\x21-\x7E]+$/.test(t)},
   async apiOnce(tok,url,body,method){const u=url+(url.includes('?')?'&':'?')+'t='+Date.now();const opt={method:method||'POST',cache:'no-store',referrerPolicy:'no-referrer',mode:'cors',credentials:'omit',headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined};let r;try{r=await fetch(u,opt)}catch(err){try{r=await this.xhr(u,opt)}catch(err2){const e=new Error(/script\.googleapis\.com/.test(url)?'scriptnet':/sheets\.googleapis/.test(url)?'sheetsnet':'net');e.cause=err2||err;throw e}}const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch{}if(!r.ok){const e=new Error((j&&j.error&&(j.error.message||j.error.status))||t.slice(0,180)||('http '+r.status));e.status=r.status;throw e}return j},
   xhr(url,opt){return new Promise((resolve,reject)=>{const x=new XMLHttpRequest();x.open(opt.method,url);x.setRequestHeader('Authorization',opt.headers.Authorization);x.setRequestHeader('Content-Type',opt.headers['Content-Type']);x.onload=()=>resolve({ok:x.status>=200&&x.status<300,status:x.status,text:()=>Promise.resolve(x.responseText)});x.onerror=()=>reject(new Error(x.statusText||'Load failed'));x.send(opt.body||null)})},
-  async finish(url){try{await connectNew(url);['kesef-gexec','kesef-gssid','kesef-gpid','kesef-gtok','kesef-gsent'].forEach(k=>sessionStorage.removeItem(k));return}catch(e){const m=String(e&&e.message||e);if(m!=='notjson'&&m!=='server'&&!/Load failed|Failed to fetch|NetworkError/i.test(m))throw e;sessionStorage.setItem('kesef-gexec',url);if(!sessionStorage.getItem('kesef-gsent')){sessionStorage.setItem('kesef-gsent','1');location.assign(url);const err=new Error('allow');err.shown=true;throw err}const er=$('#gErr');if(er)er.innerHTML='הגיליון מוכן. נשאר אישור אחד של גוגל. <a class="btn solid sm" href="'+esc(url)+'">אישור בגוגל</a>';const err=new Error('allow');err.shown=true;throw err}},
+  async revoke(tok){if(!tok)return;try{await fetch('https://oauth2.googleapis.com/revoke?token='+encodeURIComponent(tok),{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'}})}catch{}try{sessionStorage.removeItem('kesef-gtok')}catch{}},
+  async finish(url){try{await connectNew(url);const tok=sessionStorage.getItem('kesef-gtok');['kesef-gexec','kesef-gssid','kesef-gpid','kesef-gtok','kesef-gsent'].forEach(k=>sessionStorage.removeItem(k));await this.revoke(tok);return}catch(e){const m=String(e&&e.message||e);if(m!=='notjson'&&m!=='server'&&!/Load failed|Failed to fetch|NetworkError/i.test(m))throw e;sessionStorage.setItem('kesef-gexec',url);if(!sessionStorage.getItem('kesef-gsent')){sessionStorage.setItem('kesef-gsent','1');location.assign(url);const err=new Error('allow');err.shown=true;throw err}const er=$('#gErr');if(er)er.innerHTML='הגיליון מוכן. נשאר אישור אחד של גוגל. <a class="btn solid sm" href="'+esc(url)+'">אישור בגוגל</a>';const err=new Error('allow');err.shown=true;throw err}},
   explain(e){const m=String(e&&e.message||e);if(m==='noclient')return 'חסר מפתח חיבור לגוגל. מדביקים אותו פעם אחת תחת «הגדרות מתקדמות».';if(m==='popup_closed'||m==='access_denied')return 'האישור בוטל.';if(m==='popup_failed_to_open')return 'האייפון חסם את החלון. מעבירים לעמוד של גוגל.';if(m==='lib'||m==='net'||m==='sheetsnet'||m==='scriptnet'||/Load failed|Failed to fetch|NetworkError/i.test(m))return 'גוגל לא ענתה. האישור שמור, לוחצים שוב.';if(e.status===401||/invalid authentication|unauthenticated|Invalid Credentials/i.test(m)){try{sessionStorage.removeItem('kesef-gtok')}catch{}return 'האישור פג. לוחצים שוב, וגוגל תיפתח.'}if(/has not been used|is disabled|accessNotConfigured|SERVICE_DISABLED/i.test(m))return 'APIOFF';if(/has not enabled the Apps Script API|usersettings|does not have permission|PERMISSION_DENIED/i.test(m))return 'USEROFF';if(m==='allow')return '';if(m==='noexec')return 'הגיליון נוצר, אבל גוגל לא החזירה כתובת חיבור.';if(m==='url')return 'כתובת החיבור לא תקינה. לוחצים שוב על הכפתור.';return 'לא הצלחתי לסיים: '+m.slice(0,180)},
   async continueWith(tok,btn){const er=$('#gErr');if(er)er.textContent='';if(btn){btn.disabled=true;btn.textContent='יוצר את הגיליון…'}
     try{
@@ -397,14 +425,20 @@ const GCONNECT={
 };
 GCONNECT.lib().catch(()=>{});
 
-async function connectNew(url){
+async function connectNew(url,proof){
   url=url.trim();if(!validUrl(url))throw new Error('url');
-  const key=rid(24);const res=await Sync.call({action:'pair'},url,key);
+  const key=rid(24);const res=await Sync.call({action:'pair',proof:proof||''},url,key);
   if(!res||!res.ok)throw new Error(res&&res.err||'server');
   await startSync(url,key,true,res.sheet,res.v);
 }
 async function connectJoin(code,merge){
   const o=dec(code);if(!o)throw new Error('code');
+  if(o.invite){
+    const res=await Sync.call({action:'redeem',code:o.c},o.u,'');
+    if(!res||!res.ok||!res.key)throw new Error(res&&res.err||'code');
+    await startSync(o.u,res.key,merge&&!res.ro,res.sheet,res.v,!!res.ro);
+    return;
+  }
   const res=await Sync.call({action:'ping'},o.u,o.k);
   if(!res||!res.ok)throw new Error(res&&res.err||'server');
   const ro=!!(res.ro||o.r);
@@ -740,9 +774,9 @@ ${partnerCard()}`}
   }
   const last=sessionStorage.getItem('kesef-url')||'';
   b.innerHTML=`<div class="card"><h2>ניהול משותף דרך גוגל שיטס</h2>
-<p class="hint" style="margin:0">מחברים את האפליקציה לגיליון גוגל שלכם. כל מה שמישהו מוסיף מופיע אצל כולם ובגיליון עצמו, אפשר לערוך גם בגיליון, והקבלות נשמרות בתיקייה בדרייב. הנתונים נשארים בחשבון הגוגל שלכם בלבד.</p></div>
+<p class="hint" style="margin:0">מחברים את האפליקציה לגיליון גוגל שלכם. כל מה שמישהו מוסיף מופיע אצל כולם ובגיליון עצמו, ואפשר לערוך גם בגיליון. הנתונים נשארים בחשבון הגוגל שלכם. האתר הזה יושב על enoshc.github.io יחד עם אתרים אחרים של אותו חשבון, אז אל תפרסמו שם עמוד נוסף.</p></div>
 <div class="card"><h2>יש לך קוד הצטרפות?</h2><p class="hint">אם השותף שלך כבר חיבר גיליון, הדבק כאן את הקוד שהוא שלח.</p>
-<textarea class="field code" id="joinCode" rows="3" placeholder="KSF1.…" aria-label="קוד הצטרפות">${esc((()=>{try{return sessionStorage.getItem('kesef-join')||''}catch{return ''}})())}</textarea>
+<textarea class="field code" id="joinCode" rows="3" placeholder="KSF2.…" aria-label="קוד הצטרפות">${esc((()=>{try{return sessionStorage.getItem('kesef-join')||''}catch{return ''}})())}</textarea>
 <label class="chk"><input type="checkbox" id="joinMerge"${!sample&&TX().length?'':' disabled'}>הוסף לגיליון גם את התנועות שכבר יש לי במכשיר</label>
 <p class="err" id="joinErr"></p>
 <button class="btn solid" data-act="join">הצטרף</button></div>
@@ -751,7 +785,7 @@ ${partnerCard()}`}
 <button class="btn solid" data-act="g-connect" id="gConnect">אישור גוגל ויצירת הגיליון</button>
 <p class="err" id="gErr"></p>
 <details class="fold"><summary>הגדרות מתקדמות</summary>
-<p class="hint">פעם אחת מדביקים כאן מפתח חיבור מגוגל (Web client). ב-Authorized JavaScript origins: https://enoshc.github.io וב-Authorized redirect URIs: https://enoshc.github.io/kesef/</p>
+<p class="hint">פעם אחת מדביקים כאן מפתח חיבור מגוגל (Web client). Authorized JavaScript origins ו־redirect חייבים להיות רק הדומיין של האפליקציה. על github.io אי אפשר להגביל לנתיב אחד, אז עדיף דומיין נפרד.</p>
 <input class="field code" id="gClient" placeholder="xxxx.apps.googleusercontent.com" value="${esc((()=>{try{return localStorage.getItem('kesef-gclient')||''}catch{return ''}})())}" aria-label="מפתח חיבור גוגל">
 <div class="btnrow"><button class="btn sm" type="button" data-act="g-save">שמור מפתח</button><a class="btn sm" href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">יצירת מפתח</a><a class="btn sm" href="https://script.google.com/home/usersettings" target="_blank" rel="noopener">הדלקת Apps Script API</a></div>
 </details>
@@ -761,7 +795,7 @@ ${partnerCard()}`}
 <li><div><b>פותחים את עורך הסקריפטים</b><p>בתפריט של הגיליון: <kbd>Extensions</kbd> ← <kbd>Apps Script</kbd> (בעברית: תוספים ← Apps Script).</p></div></li>
 <li><div><b>מדביקים את הקוד</b><p>מוחקים את מה שכתוב בעורך, מדביקים את הקוד ושומרים (סמל הדיסקט).</p><div class="btnrow" style="margin:0"><button class="btn solid sm" data-act="copy-gs">העתק את הקוד</button><button class="btn sm" data-act="show-gs">הצג את הקוד</button></div></div></li>
 <li><div><b>פורסים כאפליקציית ווב</b><p><kbd>Deploy</kbd> ← <kbd>New deployment</kbd> ← בגלגל השיניים שליד Select type בוחרים <kbd>Web app</kbd> (לא Library). ב־<kbd>Execute as</kbd> בוחרים <kbd>Me</kbd>, וב־<kbd>Who has access</kbd> בוחרים <kbd>Anyone</kbd>. לוחצים <kbd>Deploy</kbd>.</p></div></li>
-<li><div><b>מאשרים הרשאות</b><p><kbd>Authorize access</kbd> ← בוחרים את החשבון ← <kbd>Advanced</kbd> ← <kbd>Go to … (unsafe)</kbd> ← <kbd>Allow</kbd>. גוגל מזהירה כי זה סקריפט שלא עבר אישור שלהם. זה הסקריפט שלך, בגיליון שלך, והוא ניגש רק לגיליון הזה ולתיקיית הקבלות.</p></div></li>
+<li><div><b>מאשרים הרשאות</b><p><kbd>Authorize access</kbd> ← בוחרים את החשבון ← <kbd>Advanced</kbd> ← <kbd>Go to … (unsafe)</kbd> ← <kbd>Allow</kbd>. גוגל מזהירה כי זה סקריפט שלא עבר אישור שלהם. זה הסקריפט שלך, בגיליון שלך, והוא ניגש רק לגיליון הזה.</p></div></li>
 <li><div><b>מחברים</b><p><b>הכי פשוט:</b> חוזרים לגיליון, מרעננים את הדף, ובתפריט החדש <kbd>הכסף שלי</kbd> ← <kbd>חיבור לאפליקציה</kbd> לוחצים על הכפתור, או סורקים את הקוד מהטלפון. האפליקציה תתחבר לבד.</p><p>או ידנית: אחרי Deploy מופיע <kbd>Web app URL</kbd>. מעתיקים אותו, כתובת שמתחילה ב־script.google.com/macros/s/ ומסתיימת ב־<kbd>/exec</kbd>, ומדביקים:</p>
 <input class="field code" id="gsUrl" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(last)}" aria-label="כתובת ה־Web app">
 <p class="err" id="gsErr"></p><button class="btn solid" data-act="connect">חבר את הגיליון</button></div></li>
@@ -1198,8 +1232,10 @@ const ACT={
     change(()=>ids.forEach(removeTx),{tx:ids});toast(`נמחקו ${ids.length} תנועות. עכשיו אפשר לייבא מחדש`,true)},
   wipe:async()=>{if(!(await ask('למחוק את כל הנתונים?',SY.on?'כל התנועות יימחקו מהמכשיר ומהגיליון המשותף, אצל כל המחוברים. אפשר לבטל מיד אחרי.':'כל התנועות יימחקו מהמכשיר. אפשר לבטל מיד אחרי.','מחק הכול',true)))return;pushHist();replaceAll({...blank(),profile:S.profile});toast('כל הנתונים נמחקו',true)},
   'sync-now':()=>Sync.run(true),
-  'copy-code':()=>copyText(inviteCode(INV.mode==='ro'),'קוד ההצטרפות הועתק','קוד הצטרפות'),
-  'share-code':async()=>{const ro=INV.mode==='ro',text=`${ro?'קוד לצפייה בלבד':'קוד הצטרפות'} לחשבון המשותף שלנו ב"הכסף שלי":\n${inviteCode(ro)}\n\nאו פשוט לפתוח את הקישור: ${joinUrl(ro)}\n\nבאייפון: קודם מוסיפים את האפליקציה למסך הבית, פותחים משם ← תפריט ← סנכרון משותף ← הצטרפות עם קוד.`;if(navigator.share){try{await navigator.share({title:'הכסף שלי, קוד הצטרפות',text});return}catch(e){if(e&&e.name==='AbortError')return}}copyText(text,'ההזמנה הועתקה, הדבק אותה בוואטסאפ','הזמנה')},
+  'copy-code':async()=>{const ro=INV.mode==='ro';if(!(INV.live&&INV.liveRo===ro&&INV.liveExp>Date.now())){toast('קודם לוחצים על «צור קוד»');return}copyText(INV.live,'קוד ההצטרפות הועתק','קוד הצטרפות')},
+  'share-code':async()=>{const ro=INV.mode==='ro';if(!(INV.live&&INV.liveRo===ro&&INV.liveExp>Date.now())){toast('קודם לוחצים על «צור קוד»');return}const text=`${ro?'קוד לצפייה בלבד':'קוד הצטרפות'} לחשבון המשותף שלנו ב"הכסף שלי" (חד־פעמי, ל־48 שעות):\n${INV.live}\n\nאו פשוט לפתוח את הקישור: ${joinUrl(ro)}\n\nבאייפון: קודם מוסיפים את האפליקציה למסך הבית, פותחים משם ← תפריט ← סנכרון משותף ← הצטרפות עם קוד.`;if(navigator.share){try{await navigator.share({title:'הכסף שלי, קוד הצטרפות',text});return}catch(e){if(e&&e.name==='AbortError')return}}copyText(text,'ההזמנה הועתקה, הדבק אותה בוואטסאפ','הזמנה')},
+  'inv-mint':async b=>{b.disabled=true;try{await currentInvite(INV.mode==='ro');renderSync();if(INV.qr)drawQR();toast('נוצר קוד ל־48 שעות. הוא עובד פעם אחת')}catch(e){toast(errText(e))}b.disabled=false},
+  'rotate-key':async()=>{if(!(await ask('להחליף את מפתח החיבור?','כל שאר המכשירים יתנתקו עד שתשלח להם קוד חדש. כדאי אם קוד ישן הגיע למי שלא צריך.','החלף מפתח',true)))return;try{const nk=rid(24);const r=await Sync.call({action:'rotate-key',newKey:nk});if(!r||!r.ok)throw new Error(r&&r.err||'server');SY.key=nk;INV.live='';persistNow();saveSyncInfo();renderSync();toast('המפתח הוחלף. צור קוד הצטרפות חדש')}catch(e){toast(e.message==='action'?'צריך קודם לעדכן את הסקריפט בגיליון':errText(e))}},
   disconnect:async()=>{if(!(await ask('לנתק את המכשיר?','המכשיר יפסיק לסנכרן. הנתונים נשארים במכשיר ובגיליון, ואפשר להצטרף שוב עם הקוד.','נתק')))return;PUSH.disable();IDB.del('sync').catch(()=>{});SY={...SY,on:false,dirty:[],idirty:[],cfgDirty:false};S.tx=S.tx.filter(t=>!t.del);S.items=S.items.filter(t=>!t.del);persistNow();setSync('off');render();toast('המכשיר נותק מהגיליון')},
   'disconnect-wipe':async()=>{if(!(await ask('לנתק ולמחוק מהמכשיר?','המכשיר יתנתק, וכל התנועות, ההודעות והתמונות יימחקו ממנו. בגיליון ואצל המחוברים האחרים לא ישתנה כלום.','נתק ומחק',true)))return;
     const imgs=[...new Set(S.tx.map(t=>t.img).concat(S.items.map(i=>i.img)).filter(Boolean))];for(const k of imgs){try{await IDB.del('i:'+k)}catch{}}
@@ -1217,10 +1253,10 @@ const ACT={
   'g-connect':btn=>GCONNECT.run(btn),
   'copy-gs':async()=>{await loadGS();if(!GS){toast('הקוד עוד לא נטען, בדוק חיבור לאינטרנט ונסה שוב');return}copyText(GS,'הקוד הועתק. הדבק אותו בעורך של Apps Script','קוד הסקריפט')},
   'show-gs':async()=>{await loadGS();if(GS)showText('קוד הסקריפט','מעתיקים את כל הטקסט ומדביקים בעורך של Apps Script.',GS)},
-  connect:async(btn)=>{const url=$('#gsUrl').value.trim(),er=$('#gsErr');er.textContent='';try{sessionStorage.setItem('kesef-url',url)}catch{}
-    const pr=urlProblem(url);if(pr){er.textContent=pr;return}
-    btn.disabled=true;btn.textContent='מתחבר…';try{await connectNew(url);toast('הגיליון חובר. עכשיו אפשר לשלוח קוד הצטרפות לשותף');location.hash='#sync';renderSync()}catch(e){const m=String(e&&e.message||'');er.textContent=(m==='paired'||m==='busy'||m==='server')?errText(e):CONNECT_HELP;btn.disabled=false;btn.textContent='חבר את הגיליון'}},
-  join:async(btn)=>{const er=$('#joinErr');er.textContent='';const code=$('#joinCode').value;if(!dec(code)){er.textContent='הקוד לא נראה תקין. הוא מתחיל ב־KSF1.';return}
+  connect:async(btn)=>{const url=($('#gsUrl')?.value||sessionStorage.getItem('kesef-url')||'').trim(),er=$('#gsErr');if(er)er.textContent='';try{sessionStorage.setItem('kesef-url',url)}catch{}
+    const pr=urlProblem(url);if(pr){if(er)er.textContent=pr;return}
+    if(btn){btn.disabled=true;btn.textContent='מתחבר…'}try{await connectNew(url,sessionStorage.getItem('kesef-proof')||'');try{sessionStorage.removeItem('kesef-proof')}catch{}toast('הגיליון חובר. עכשיו אפשר לשלוח קוד הצטרפות לשותף');location.hash='#sync';renderSync()}catch(e){const m=String(e&&e.message||'');if(er)er.textContent=(m==='paired'||m==='busy'||m==='server'||m==='proof')?errText(e):CONNECT_HELP;if(btn){btn.disabled=false;btn.textContent='חבר את הגיליון'}}},
+  join:async(btn)=>{const er=$('#joinErr');er.textContent='';const code=$('#joinCode').value;if(!dec(code)){er.textContent='הקוד לא נראה תקין. הוא מתחיל ב־KSF1 או ב־KSF2.';return}
     btn.disabled=true;btn.textContent='מצטרף…';try{await connectJoin(code,$('#joinMerge').checked);toast('הצטרפת לחשבון המשותף');renderSync()}catch(e){er.textContent=e.message==='code'?'הקוד לא תקין.':errText(e);btn.disabled=false;btn.textContent='הצטרף'}},
   ss:()=>SS.start(),
   'push-on':async b=>{const er=$('#pErr');er.textContent='';b.disabled=true;b.textContent='מפעיל…';
@@ -1649,7 +1685,7 @@ $('#repBody').addEventListener('click',e=>{const q=e.target.closest('[data-rep]'
 const b64u=buf=>bufToB64(buf instanceof ArrayBuffer?buf:buf.buffer.slice(buf.byteOffset,buf.byteOffset+buf.byteLength)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const b64uStr=s=>b64u(new TextEncoder().encode(s));
 const fromB64u=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return new Uint8Array(b64ToBuf(s))};
-async function saveSyncInfo(){if(SY.on)try{await IDB.put('sync',{url:SY.url,key:SY.key,dev:ui.dev})}catch{}}
+async function saveSyncInfo(){try{if(SY.on)await IDB.put('sync',{url:SY.url,dev:ui.dev});else await IDB.del('sync')}catch{}}
 const PUSH={
   supported(){return 'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window&&!!window.crypto?.subtle},
   ios(){return /iPhone|iPad|iPod/.test(navigator.userAgent)},
@@ -1753,10 +1789,10 @@ function updCard(){
   if(SY.auto)return `<div class="card"><h2>עדכונים אוטומטיים לסקריפט</h2><p class="hint">הסקריפט בגיליון מושך לבד את הגרסה העדכנית מ־GitHub, פעם בשעה (עכשיו גרסה ${SY.sv||''}). אין צורך להעתיק קוד בכל עדכון.</p><div class="btnrow"><button class="btn sm" data-act="gs-reload">משוך עכשיו את הגרסה האחרונה</button></div></div>`;
   if(!(SY.sv&&SY.sv<GSV))return '';
   const what=[SY.sv<3?'תמונות והודעות':'',SY.sv<5?'הערות ותגיות':'',SY.sv<18?'סיכום שבועי וחודשי בהתראות':'',SY.sv<8?'התראות בטלפון':'',SY.sv<9?'קליטה אוטומטית של חיובים מההודעות':'',SY.sv<13?'זיכויים שמקטינים את ההוצאה, העברות בין החשבונות שלך, תיבת "לבדיקה", הוספה בקול עם סירי, וידג׳ט למסך הבית, שותף לצפייה בלבד ועדכונים אוטומטיים':'',SY.sv<14?'תקציב בסכום קבוע, כמה מקדישים לכל קטגוריה':''].filter(Boolean).join(', ');
-  const auto=ui.gsMode!=='full';
+  const auto=ui.gsMode==='auto';
   return `<div class="card"><h2>עדכון הסקריפט בגיליון</h2><p class="hint">יש גרסה חדשה, עם ${what}. עד שתעדכן, חלק מהדברים נשמרים רק במכשיר. מעדכנים פעם אחת, ממכשיר אחד.</p>
 <div class="seg full" id="gsMode" style="margin-bottom:10px"><button type="button" data-v="auto" aria-pressed="${auto}">עדכונים אוטומטיים מעכשיו</button><button type="button" data-v="full" aria-pressed="${!auto}">רק הפעם</button></div>
-${auto?`<p class="hint">מדביקים קוד קצר אחד, ומשם הסקריפט מתעדכן לבד מ־GitHub. זו הפעם האחרונה שצריך להעתיק קוד.</p><p class="hint"><b>חשוב לדעת:</b> מי שיכול לשנות את הקוד במאגר (enoshc/kesef) יכול להריץ קוד בחשבון הגוגל שלך עם אותן הרשאות שנתת לסקריפט: הגיליון, תיקיית הקבלות ושליחת מיילים. בחר בזה רק אם אתה סומך על מי שמנהל את המאגר. אפשר לחזור לקוד המלא בכל רגע.</p>${STEPS('<button class="btn solid sm" data-act="copy-loader">העתק את קוד הטעינה</button>')}`
+${auto?`<p class="hint">מדביקים קוד קצר אחד, והסקריפט ירוץ רק אם הוא תואם בדיוק לגרסה החתומה בקוד הזה. עדכון אחר כך דורש להדביק שוב. מי שיכול לשנות את המאגר לא יכול להריץ קוד אחר בחשבון הגוגל שלך בלי שתדביק loader חדש.</p>${STEPS('<button class="btn solid sm" data-act="copy-loader">העתק את קוד הטעינה</button>')}`
 :`<p class="hint">הקוד המלא, כמו עד היום. בעדכון הבא תצטרך להעתיק שוב.</p>${STEPS('<button class="btn solid sm" data-act="copy-gs">העתק את הקוד החדש</button>')}`}
 <button class="btn sm" data-act="sync-now">בדוק שוב</button></div>`}
 function siriCard(){
@@ -1777,8 +1813,6 @@ const fmt = n => (n < 0 ? "−" : "") + "₪" + Math.round(Math.abs(n)).toLocale
 let d = null;
 // המפתח נשלח בגוף הבקשה ולא בכתובת, כדי שלא יישמר ביומנים
 try { const r = new Request(URL_); r.method = "POST"; r.headers = {"Content-Type": "text/plain;charset=utf-8"}; r.body = JSON.stringify({action: "summary", w: TOK}); d = await r.loadJSON(); } catch (e) {}
-// סקריפט ישן בגיליון שעוד לא מכיר את הבקשה הזו
-if (!d || !d.ok) { try { d = await new Request(URL_ + "?w=" + encodeURIComponent(TOK)).loadJSON(); } catch (e) {} }
 const w = new ListWidget();
 w.backgroundColor = new Color("#00a862");
 w.url = APP;
@@ -1813,14 +1847,21 @@ ${old?'<p class="hint bad">צריך קודם לעדכן את הסקריפט בג
 <li><div><b>סקריפט חדש</b><p>ב־Scriptable לוחצים <kbd>+</kbd>, מדביקים את הקוד ומשנים את השם ל"הכסף שלי".</p><div class="btnrow"><button class="btn solid sm" data-act="wt-copy">העתק את הקוד</button></div></div></li>
 <li><div><b>מוסיפים למסך הבית</b><p>לחיצה ארוכה על מסך הבית ← <kbd>+</kbd> ← Scriptable ← בוחרים גודל ← לחיצה על הוידג׳ט ← <kbd>Script</kbd>: הכסף שלי.</p></div></li></ol>
 <p class="hint">הקוד כולל מפתח שמאפשר רק לקרוא את סיכום החודש, בלי פרטי תנועות. אם הוא הגיע למישהו אחר, החלף אותו.</p><div class="btnrow"><button class="btn danger sm" data-act="wt-rotate">החלף מפתח</button></div>`}</div>`}
-const joinUrl=ro=>APP_URL+'#join='+inviteCode(ro);
+const joinUrl=ro=>APP_URL+'#join='+(INV.live&&INV.liveRo===!!ro&&INV.liveExp>Date.now()?INV.live:'');
+async function currentInvite(ro){
+  if(INV.live&&INV.liveRo===!!ro&&INV.liveExp>Date.now())return INV.live;
+  const r=await Sync.call({action:'invite',ro:!!ro});
+  if(r&&r.ok&&r.code){INV.live=encInvite(SY.url,r.code);INV.liveRo=!!ro;INV.liveExp=+r.exp||Date.now()+48*3600*1000;return INV.live}
+  if(r&&r.err==='action')return inviteCode(!!ro);
+  throw new Error(r&&r.err||'server');
+}
 function partnerCard(){
-  const ro=INV.mode==='ro',old=SY.sv&&SY.sv<GSV,code=ro?(INV.vkey?inviteCode(true):''):inviteCode(false);
-  return `<div class="card"><h2>הוספת שותף</h2><p class="hint">שולחים קוד או קישור למי שמנהל איתך את החשבון. ${ro?'עם קוד לצפייה בלבד רואים הכול, אבל לא יכולים להוסיף או לשנות. מתאים להורים, לרואה חשבון או למי שרק רוצה לעקוב.':'מי שיש לו את הקוד יכול לראות ולשנות את הנתונים, אז שלח אותו רק למי שאתה סומך עליו.'}</p>
+  const ro=INV.mode==='ro',old=SY.sv&&SY.sv<GSV,code=(INV.live&&INV.liveRo===ro&&INV.liveExp>Date.now())?INV.live:'';
+  return `<div class="card"><h2>הוספת שותף</h2><p class="hint">שולחים קוד או קישור למי שמנהל איתך את החשבון. הקוד חד־פעמי ותקף 48 שעות, ואז צריך ליצור חדש. ${ro?'עם קוד לצפייה בלבד רואים את התנועות, אבל לא מוסיפים, לא משנים ולא מקבלים התראות חיות.':'מי שמממש את הקוד יכול לראות ולשנות, אז שלח אותו רק למי שאתה סומך עליו.'}</p>
 <div class="seg full" id="invMode" style="margin-bottom:10px"><button type="button" data-v="full" aria-pressed="${!ro}">יכול לערוך</button><button type="button" data-v="ro" aria-pressed="${ro}">צפייה בלבד</button></div>
-${ro&&old?'<p class="hint bad">צפייה בלבד דורשת לעדכן קודם את הסקריפט בגיליון (למעלה).</p>':ro&&!INV.vkey?'<div class="btnrow"><button class="btn solid sm" data-act="vk-get">צור קוד לצפייה</button></div>':`<textarea class="field code" readonly rows="3" id="invTxt">${esc(code)}</textarea>
-<div class="btnrow"><button class="btn solid" data-act="share-code">שלח</button><button class="btn" data-act="copy-code">העתק קוד</button><button class="btn" data-act="inv-qr">${INV.qr?'הסתר':'הצג'} קוד QR</button>${ro?'<button class="btn danger sm" data-act="vk-rotate">בטל קודים קודמים</button>':''}</div>
-${INV.qr?`<div class="qrbox" id="qrBox" aria-label="קוד QR להצטרפות"></div><p class="hint" style="text-align:center">סורקים במצלמה של הטלפון השני. באייפון: אם האפליקציה כבר במסך הבית, הקוד יועתק ומדביקים אותו בה.</p>`:''}`}</div>`}
+${ro&&old?'<p class="hint bad">צפייה בלבד דורשת לעדכן קודם את הסקריפט בגיליון (למעלה).</p>':`<textarea class="field code" readonly rows="3" id="invTxt" placeholder="לוחצים על «צור קוד»">${esc(code)}</textarea>
+<div class="btnrow"><button class="btn solid" data-act="inv-mint">צור קוד</button><button class="btn" data-act="share-code"${code?'':' disabled'}>שלח</button><button class="btn" data-act="copy-code"${code?'':' disabled'}>העתק קוד</button><button class="btn" data-act="inv-qr"${code?'':' disabled'}>${INV.qr?'הסתר':'הצג'} קוד QR</button><button class="btn danger sm" data-act="rotate-key">החלף מפתח חיבור</button></div>
+${INV.qr&&code?`<div class="qrbox" id="qrBox" aria-label="קוד QR להצטרפות"></div><p class="hint" style="text-align:center">סורקים במצלמה של הטלפון השני. באייפון: אם האפליקציה כבר במסך הבית, הקוד יועתק ומדביקים אותו בה.</p>`:''}`}</div>`}
 async function drawQR(){const box=$('#qrBox');if(!box)return;try{if(!window.qrcode)await new Promise((res,rej)=>{const s=document.createElement('script');s.src='qrcode.js';s.onload=res;s.onerror=rej;document.head.appendChild(s)});
   const q=qrcode(0,'L');q.addData(joinUrl(INV.mode==='ro'));q.make();box.innerHTML=q.createSvgTag({cellSize:6,margin:3,scalable:true})}catch{box.textContent='לא הצלחתי ליצור קוד QR. שלח את הקוד בהודעה.'}}
 Object.assign(ACT,{
@@ -1835,12 +1876,12 @@ Object.assign(ACT,{
 });
 $('#syncBody').addEventListener('click',e=>{const g=e.target.closest('#gsMode button');if(g){ui.gsMode=g.dataset.v;renderSync();return}
   const m=e.target.closest('#invMode button');if(m){INV.mode=m.dataset.v;renderSync();if(INV.qr)drawQR()}});
-function takeGsHash(){const m=location.hash.match(/^#gs=([^&]+)/);if(!m)return false;let u='';try{u=decodeURIComponent(m[1])}catch{}history.replaceState(null,'',location.pathname+'#sync');
+function takeGsHash(){const raw=location.hash.length>1?location.hash.slice(1):'';const q=new URLSearchParams(raw);const gs=q.get('gs')||'';if(!gs&&!/^gs=/.test(raw))return false;let u=gs;try{if(!u){const m=raw.match(/^gs=([^&]+)/);u=m?decodeURIComponent(m[1]):''}}catch{}const p=q.get('p')||'';history.replaceState(null,'',location.pathname+'#sync');
   if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u))return false;
   if(SY.on){toast('המכשיר כבר מחובר לגיליון. כדי להחליף, קודם מנתקים בהגדרות הסנכרון');return true}
-  try{sessionStorage.setItem('kesef-url',u)}catch{}
+  try{sessionStorage.setItem('kesef-url',u);if(p)sessionStorage.setItem('kesef-proof',p)}catch{}
   setTimeout(async()=>{route();if(!(await ask('לחבר את הגיליון שיצרת?','האפליקציה תשמור את הנתונים בגיליון שממנו לחצת על הקישור. אשר רק אם יצרת את הגיליון הזה בעצמך עכשיו.','חבר')))return;const b=document.querySelector('[data-act="connect"]');if(b)ACT.connect(b)},350);return true}
-function takeJoinHash(){const m=location.hash.match(/^#join=(KSF1\.[A-Za-z0-9_-]+)/);if(!m)return false;try{sessionStorage.setItem('kesef-join',m[1])}catch{}history.replaceState(null,'',location.pathname+'#sync');return true}
+function takeJoinHash(){const m=location.hash.match(/^#join=(KSF[12]\.[A-Za-z0-9_-]+)/);if(!m)return false;try{sessionStorage.setItem('kesef-join',m[1])}catch{}history.replaceState(null,'',location.pathname+'#sync');return true}
 
 /* ---------- subscriptions, trips, split ---------- */
 const SUBRX=/apple\.com|itunes|icloud|google one|google \*|google play|youtube|netflix|spotify|disney|adobe|microsoft|msft|office ?365|xbox|playstation|claude|anthropic|openai|chatgpt|midjourney|runway|canva|dropbox|notion|figma|wix|godaddy|squarespace|amazon prime|prime video|audible|deezer|tidal|duolingo|patreon|envato|shutterstock|capcut|elevenlabs|descript|grammarly|1password|nordvpn|expressvpn|proton|linkedin|medium|substack|github|vercel|zoom|slack|discord|twitch|יס פלוס|yes|סלקום tv|פרטנר tv|nextv|סטינג|nexttv|פרטנר טי וי/i;
@@ -2169,16 +2210,19 @@ function renderSettings(){$('#pName').value=S.profile.name;$('#pMe').value=ui.me
 const LOCK={k:'kesef-lock',c:null,locked:false,hid:0,
   load(){try{this.c=JSON.parse(localStorage.getItem(this.k)||'null')}catch{this.c=null}if(this.c&&!this.c.g){if(!(+this.c.d))this.c.d=5;this.c.g=1;this.save()}},
   save(){try{if(this.c)localStorage.setItem(this.k,JSON.stringify(this.c));else localStorage.removeItem(this.k)}catch{}},
-  on(){return !!this.c?.h},
+  on(){return !!(this.c&&(this.c.v>=2||this.c.h))},
   async hash(pin,salt){return b64u(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+':'+pin)))},
   async kdf(pin,salt){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveBits']);return b64u(await crypto.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode(salt),iterations:310000,hash:'SHA-256'},k,256))},
-  async check(pin){const c=this.c;if(c.v===2)return await this.kdf(pin,c.s)===c.h;if(await this.hash(pin,c.s)!==c.h)return false;c.h=await this.kdf(pin,c.s);c.v=2;this.save();return true},
+  async aesFrom(pin,salt){const raw=await crypto.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode(salt),iterations:310000,hash:'SHA-256'},await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveBits']),256);return crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt'])},
+  async decrypt(key,box){const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:fromB64u(box.iv)},key,fromB64u(box.ct));return JSON.parse(new TextDecoder().decode(pt))},
+  async writeVault(){if(!this.aes)return;const iv=crypto.getRandomValues(new Uint8Array(12));const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},this.aes,new TextEncoder().encode(JSON.stringify({S,SY,ui:uiSnap()})));const box={v:1,s:this.c&&this.c.s||'',iv:b64u(iv),ct:b64u(new Uint8Array(ct))};localStorage.setItem('kesef-vault-v1',JSON.stringify(box));this.box=box;localStorage.removeItem(LS);localStorage.removeItem(LSY);localStorage.removeItem(LSU);storageOk=true;chrome()},
+  async check(pin){const c=this.c||{};const box=this.box;if(window.__kesefSealed&&box&&box.iv){try{const key=await this.aesFrom(pin,box.s||c.s);this.opened=await this.decrypt(key,box);this.aes=key;return true}catch{return false}}if(c.v===2){if(await this.kdf(pin,c.s)!==c.h)return false;this.aes=await this.aesFrom(pin,c.s);this.needMigrate=true;return true}if(c.h){if(await this.hash(pin,c.s)!==c.h)return false;this.aes=await this.aesFrom(pin,c.s);this.needMigrate=true;return true}return false},
   wait(){const u=+this.c?.until||0;return Math.max(0,Math.ceil((u-Date.now())/1000))},
   async bioOk(){try{return !!(window.PublicKeyCredential&&window.isSecureContext&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())}catch{return false}},
   async enroll(){const c=await navigator.credentials.create({publicKey:{rp:{name:'הכסף שלי'},user:{id:crypto.getRandomValues(new Uint8Array(16)),name:'kesef-'+ui.dev,displayName:S.profile.name||'הכסף שלי'},challenge:crypto.getRandomValues(new Uint8Array(32)),pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'discouraged'},timeout:60000,attestation:'none'}});if(!c)throw new Error('cancel');return b64u(c.rawId)},
   async bio(){const a=await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:'public-key',id:fromB64u(this.c.cred)}],userVerification:'required',timeout:60000}});return !!a},
   n:0,
-  show(){if(/KesefIOS|KesefAndroid/.test(navigator.userAgent))return;if(!this.on()||this.locked)return;this.locked=true;$('#lock').hidden=false;document.body.classList.add('locked');$('#lockErr').textContent='';$('#lockPin').value='';$('#lockT').textContent=(S.profile.name||'הכסף שלי')+' נעול';$('#lockFace').textContent=this.name();$('#lockBio').hidden=true;if(!this.c.cred){$('#lock').classList.remove('is-face');return}this.tryBio()},
+  show(){if(/KesefIOS|KesefAndroid/.test(navigator.userAgent))return;if((!this.on()&&!window.__kesefSealed)||this.locked)return;this.locked=true;$('#lock').hidden=false;document.body.classList.add('locked');$('#lockErr').textContent='';$('#lockPin').value='';$('#lockT').textContent=(S.profile.name||'הכסף שלי')+' נעול';$('#lockFace').textContent=this.name();$('#lockBio').hidden=true;if(window.__kesefSealed||!this.c?.cred){$('#lock').classList.remove('is-face');if(window.__kesefSealed)$('#lockErr').textContent='אחרי סגירה צריך את הקוד, גם אם הזיהוי הביומטרי פעיל.';return}this.tryBio()},
   name(){const ua=navigator.userAgent||'';const ipad=/Macintosh/.test(ua)&&navigator.maxTouchPoints>1;if(/iPhone|iPad|iPod/.test(ua)||ipad)return 'Face ID';if(/Android/i.test(ua))return 'טביעת אצבע';return 'זיהוי'},
   tryBio(){if(!this.locked||!this.c?.cred||this.busy)return;const n=++this.n;this.busy=true;$('#lock').classList.add('is-face');$('#lockBio').hidden=true;$('#lockErr').textContent='';$('#lockFace').textContent=this.name();const t0=performance.now();
     const fail=()=>{this.busy=false;if(this.n!==n||!this.locked)return;if(performance.now()-t0<800){$('#lock').classList.add('is-face');return}$('#lock').classList.remove('is-face');$('#lockErr').textContent='הזיהוי לא הצליח. אפשר להקליד את הקוד.';$('#lockPin').focus()};
@@ -2188,32 +2232,32 @@ const LOCK={k:'kesef-lock',c:null,locked:false,hid:0,
 LOCK.load();
 $('#lockF').addEventListener('submit',async e=>{e.preventDefault();const v=$('#lockPin').value.trim();if(!v)return;
   const w=LOCK.wait();if(w){$('#lockErr').textContent=`יותר מדי ניסיונות. אפשר לנסות שוב בעוד ${w} שניות`;$('#lockPin').value='';return}
-  if(await LOCK.check(v)){LOCK.hide();LOCK.c.bad=0;LOCK.c.until=0;LOCK.save()}
+  if(await LOCK.check(v)){if(LOCK.opened){applySnapshot(LOCK.opened);LOCK.opened=null;window.__kesefSealed=false}if(LOCK.needMigrate||LOCK.aes){if(!LOCK.c.v||LOCK.c.v<3){LOCK.c.v=3;delete LOCK.c.h}await LOCK.writeVault();LOCK.needMigrate=false}LOCK.hide();LOCK.c.bad=0;LOCK.c.until=0;LOCK.save();if(typeof bootApp==='function')bootApp()}
   else{const b=LOCK.c.bad=(LOCK.c.bad||0)+1;if(b>=5)LOCK.c.until=Date.now()+Math.min(900,30*2**(b-5))*1000;LOCK.save();const w2=LOCK.wait();$('#lockErr').textContent=w2?`קוד שגוי. אפשר לנסות שוב בעוד ${w2} שניות`:'קוד שגוי';$('#lockPin').value='';$('#lockPin').focus()}});
 $('#lock').addEventListener('click',e=>{if(!$('#lock').classList.contains('is-face')||e.target.closest('a,button,input,form'))return;LOCK.tryBio()});
 $('#lockForgot').addEventListener('click',async()=>{if(!(await ask('לאפס את המכשיר?',`הנעילה תבוטל וכל הנתונים יימחקו מהמכשיר הזה.${SY.on?' בגיליון המשותף לא יימחק כלום, ואפשר להצטרף שוב עם קוד הצטרפות.':' בלי גיבוי הם לא יחזרו.'}`,'מחק ואפס',true)))return;try{localStorage.clear();sessionStorage.clear()}catch{}try{indexedDB.deleteDatabase('kesef')}catch{}location.reload()});
 document.addEventListener('visibilitychange',()=>{if(!LOCK.on())return;if(document.visibilityState!=='visible'){LOCK.hid=Date.now();if(!(+LOCK.c.d))LOCK.show()}else if(!LOCK.locked&&Date.now()-LOCK.hid>(+LOCK.c.d||0)*60000)LOCK.show()});
 async function renderLockCard(){const el=$('#lockCard');if(!el)return;const bio=await LOCK.bioOk(),on=LOCK.on(),d=LOCK.c?+(LOCK.c.d||0):5,nm=LOCK.name();
   const delay=`<label class="lbl" for="lkD" style="display:block;margin-top:10px">לנעול</label><select class="field" id="lkD">${[[0,'מיד כשיוצאים מהאפליקציה'],[1,'אחרי דקה'],[5,'אחרי 5 דקות'],[15,'אחרי רבע שעה'],[60,'אחרי שעה'],[240,'אחרי 4 שעות']].map(([v,l])=>`<option value="${v}"${v===d?' selected':''}>${l}</option>`).join('')}</select>`;
-  el.innerHTML=`<p class="hint">מי שמחזיק את הטלפון לא יראה את הנתונים בלי ${bio?nm+' או ':''}קוד. ההגדרה רק למכשיר הזה. זו נעילת מסך: הנתונים עצמם שמורים במכשיר ובגיליון כרגיל.</p>
+  el.innerHTML=`<p class="hint">מי שמחזיק את הטלפון לא יראה את הנתונים בלי ${bio?nm+' או ':''}קוד. ההגדרה רק למכשיר הזה. כשהנעילה פעילה, הנתונים במכשיר מוצפנים עם הקוד ולא נשמרים בגלוי.</p>
 ${on?`<p class="okt" style="margin:0">הנעילה פעילה${LOCK.c.cred?', עם '+nm:''}</p>${delay}<div class="btnrow"><button class="btn sm" data-act="lk-now">נעל עכשיו</button><button class="btn danger sm" data-act="lk-off">כבה נעילה</button></div>`
-:`<div class="row2"><label>קוד (4 עד 8 ספרות)<input class="field" id="lkP1" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"></label><label>שוב, לאימות<input class="field" id="lkP2" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"></label></div>
+:`<div class="row2"><label>קוד (6 עד 8 ספרות)<input class="field" id="lkP1" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"></label><label>שוב, לאימות<input class="field" id="lkP2" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"></label></div>
 ${bio?`<label class="chk"><input type="checkbox" id="lkBio" checked>לפתוח גם עם ${nm}</label>`:'<p class="hint" style="margin:8px 0 0">במכשיר או בדפדפן הזה אין זיהוי ביומטרי לאתרים, אז הנעילה תהיה עם קוד.</p>'}${delay}
 <p class="err" id="lkErr"></p><div class="btnrow"><button class="btn solid sm" data-act="lk-on">הפעל נעילה</button></div>`}`}
 Object.assign(ACT,{
   'lk-on':async b=>{const p1=$('#lkP1').value.trim(),p2=$('#lkP2').value.trim(),er=$('#lkErr');er.textContent='';
-    if(!/^\d{4,8}$/.test(p1)){er.textContent='הקוד צריך להיות 4 עד 8 ספרות.';return}if(p1!==p2){er.textContent='הקודים לא זהים.';return}
-    b.disabled=true;const s=rid(16),c={s,h:await LOCK.kdf(p1,s),v:2,g:1,d:+$('#lkD').value||0};
+    if(!/^\d{6,8}$/.test(p1)){er.textContent='הקוד צריך להיות 6 עד 8 ספרות.';return}if(p1!==p2){er.textContent='הקודים לא זהים.';return}
+    b.disabled=true;const s=rid(16),c={s,v:3,g:1,d:+$('#lkD').value||0};
     if($('#lkBio')?.checked){try{c.cred=await LOCK.enroll()}catch(e){toast('הזיהוי הביומטרי לא הופעל, הנעילה תעבוד עם קוד')}}
-    LOCK.c=c;LOCK.save();renderLockCard();toast('הנעילה הופעלה. בפעם הבאה שתפתח את האפליקציה היא תבקש לזהות אותך')},
-  'lk-off':async()=>{if(!(await ask('לכבות את הנעילה?','האפליקציה תיפתח בלי זיהוי במכשיר הזה.','כבה')))return;LOCK.show();const done=()=>{LOCK.c=null;LOCK.save();renderLockCard();toast('הנעילה כבויה')};
+    LOCK.c=c;LOCK.aes=await LOCK.aesFrom(p1,s);LOCK.save();await LOCK.writeVault();renderLockCard();toast('הנעילה הופעלה. בפעם הבאה שתפתח את האפליקציה היא תבקש את הקוד')},
+  'lk-off':async()=>{if(!(await ask('לכבות את הנעילה?','האפליקציה תיפתח בלי זיהוי במכשיר הזה, והנתונים יישמרו שוב בלי הצפנה.','כבה')))return;LOCK.show();const done=()=>{LOCK.aes=null;LOCK.c=null;LOCK.box=null;window.__kesefSealed=false;try{localStorage.removeItem('kesef-vault-v1')}catch{}LOCK.save();persistPlain();renderLockCard();toast('הנעילה כבויה')};
     const iv=setInterval(()=>{if(!LOCK.locked){clearInterval(iv);done()}},300)},
   'lk-now':()=>LOCK.show()
 });
 document.addEventListener('change',e=>{if(e.target.id==='lkD'&&LOCK.c){LOCK.c.d=+e.target.value||0;LOCK.save()}});
 
 /* ---------- read-only partner: stop edits before they start ---------- */
-const RO_ACTS=new Set(['exp','inc','salary','photo','undo','fresh','wipe-tx','wipe','imp-go','bulktag','rv-all','rule-add','sub-reset','bal-anchor','weekly-save','weekly-test','ing-get','ing-rotate','wt-get','wt-rotate','vk-get','vk-rotate','copy-gs','copy-loader','gs-reload']);
+const RO_ACTS=new Set(['exp','inc','salary','photo','undo','fresh','wipe-tx','wipe','imp-go','bulktag','rv-all','rule-add','sub-reset','bal-anchor','weekly-save','weekly-test','ing-get','ing-rotate','wt-get','wt-rotate','vk-get','vk-rotate','copy-gs','copy-loader','gs-reload','rotate-key','inv-mint']);
 const RO_SEL='[data-rvok],[data-rvlink],[data-nosub],[data-trip],[data-repay],[data-paid],[data-cdel],[data-del],[data-rdel],[data-spdel],#addRow,#recAdd,#addE,#addI,#addT,#txDel,#recDel,#btRemove,#albAdd,#picSave,#picDel,#bkFile';
 function roStop(e){if(!(SY.on&&SY.ro))return false;e.preventDefault();e.stopImmediatePropagation();toast('החשבון הזה מחובר לצפייה בלבד. אפשר לראות הכול, אבל לא לשנות');return true}
 document.addEventListener('click',e=>{if(!(SY.on&&SY.ro))return;const a=e.target.closest('[data-act]');if((a&&RO_ACTS.has(a.dataset.act))||e.target.closest(RO_SEL))roStop(e)},true);
@@ -2222,8 +2266,9 @@ document.addEventListener('change',e=>{if(SY.on&&SY.ro&&e.target.closest('#impFi
 
 /* ---------- boot ---------- */
 try{const bag=(location.hash.length>1?location.hash.slice(1):'')+(location.search.length>1?'&'+location.search.slice(1):'');if(/access_token=|error=/.test(bag)){const raw={};bag.split('&').forEach(p=>{const i=p.indexOf('=');if(i<1)return;raw[decodeURIComponent(p.slice(0,i))]=decodeURIComponent(p.slice(i+1).replace(/\+/g,'%2B'))});/* מקבלים טוקן רק אם הוא חזר מהבקשה שהמכשיר הזה שלח (state), כדי שקישור זדוני לא יחבר את המכשיר לחשבון גוגל של מישהו אחר */let st0=null;try{st0=sessionStorage.getItem('kesef-gstate');sessionStorage.removeItem('kesef-gstate')}catch{}const stOk=!!st0&&raw.state===st0;if(raw.access_token&&stOk){const t=String(raw.access_token).trim();if(t.length>20)sessionStorage.setItem('kesef-gtok',t)};if(raw.access_token&&!stOk)sessionStorage.setItem('kesef-gerr','state');if(raw.error)sessionStorage.setItem('kesef-gerr',raw.error);history.replaceState(null,'',location.pathname+'#sync')}}catch{}
-load();if(LOCK.on())LOCK.show();takeJoinHash();takeGsHash();document.body.classList.toggle('ro',!!(SY.on&&SY.ro));runRec(true);route();loadAvatar();resetIdle();if(SY.on){saveSyncInfo();setTimeout(()=>PUSH.refresh(),4000)}
-if(SY.on){setSync('ok');Sync.run(true)}
+load();
+function bootApp(){if(bootApp.ran)return;bootApp.ran=true;document.body.classList.toggle('ro',!!(SY.on&&SY.ro));runRec(true);route();loadAvatar();resetIdle();if(SY.on){saveSyncInfo();setTimeout(()=>PUSH.refresh(),4000);setSync('ok');Sync.run(true)}}
+takeJoinHash();takeGsHash();if(window.__kesefSealed)LOCK.show();else{if(LOCK.on())LOCK.show();bootApp()}
 setInterval(()=>{if(SY.on&&document.visibilityState==='visible')Sync.run()},20000);
 setInterval(()=>{if(SY.on)chrome()},30000);
 let hiddenAt=0;

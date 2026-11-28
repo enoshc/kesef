@@ -15,7 +15,7 @@ n = int(sys.argv[1]) if len(sys.argv) > 1 else cur + 1
 if n <= cur and len(sys.argv) > 1:
     sys.exit(f'הגרסה החדשה ({n}) חייבת להיות גדולה מהנוכחית ({cur})')
 
-ASSET = re.compile(r'((?:app\.js|app\.css|compat\.js)\?v=)\d+')
+ASSET = re.compile(r'((?:app\.js|app\.css|compat\.js|early\.js)\?v=)\d+')
 
 def edit(path, subs):
     p = root / path
@@ -26,7 +26,8 @@ def edit(path, subs):
     if t != o:
         p.write_text(t, encoding='utf-8')
 
-edit('index.html', [(r'var BUILD=\d+', f'var BUILD={n}'), (r'data-build="\d+"', f'data-build="{n}"'), (ASSET, rf'\g<1>{n}')])
+edit('index.html', [(r'data-build="\d+"', f'data-build="{n}"'), (ASSET, rf'\g<1>{n}')])
+edit('early.js', [(r'var BUILD=\d+', f'var BUILD={n}')])
 edit('sw.js', [(r"kesef-v\d+", f'kesef-v{n}'), (ASSET, rf'\g<1>{n}')])
 vj.write_text(json.dumps({'build': n}) + '\n', encoding='utf-8')
 print(n)

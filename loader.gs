@@ -12,6 +12,7 @@
  */
 var KESEF_SRC = 'https://raw.githubusercontent.com/enoshc/kesef/main/apps-script.gs';
 var KESEF_AUTO = true;
+var KESEF_SHA = '4ddNIpQpgvZm3wsTWNZDpnZo/tNBcZAjrBIWKt/taV8=';
 var KESEF_TTL = 3600;
 var KESEF_CHUNK = 4000;
 
@@ -64,6 +65,12 @@ function ksToProps_(src) {
 function ksValid_(t) {
   return typeof t === 'string' && /var VERSION = \d+/.test(t) && /function doPost\(/.test(t) && /function doGet\(/.test(t);
 }
+function ksSha_(src) {
+  return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, src, Utilities.Charset.UTF_8));
+}
+function ksOk_(src) {
+  return ksValid_(src) && ksSha_(src) === KESEF_SHA;
+}
 
 function K_(noFetch) {
   if (K_.m) return K_.m;
@@ -73,7 +80,7 @@ function K_(noFetch) {
     try {
       var r = UrlFetchApp.fetch(KESEF_SRC + '?t=' + Date.now(), {muteHttpExceptions: true, followRedirects: true});
       var t = r.getResponseCode() === 200 ? r.getContentText() : '';
-      if (ksValid_(t)) {
+      if (ksOk_(t)) {
         src = t;
         try { ksToCache_(t); } catch (e) {}
         try { ksToProps_(t); } catch (e) {}
@@ -81,7 +88,7 @@ function K_(noFetch) {
     } catch (e) {}
   }
   if (!src) src = ksFromProps_();
-  if (!ksValid_(src)) throw new Error('kesef: לא הצלחתי לטעון את הקוד מ־GitHub ואין עותק שמור');
+  if (!ksOk_(src)) throw new Error('kesef: הקוד מ־GitHub לא תואם לגרסה החתומה, או שאין עותק שמור');
   K_.m = new Function(src + '\n;return {doGet: doGet, doPost: doPost, onEdit: onEdit, weeklyPush: weeklyPush, monthlyPush: monthlyPush, ibDaily: ibDaily, authorize: authorize, onOpen: typeof onOpen === "function" ? onOpen : null, kesefConnect: typeof kesefConnect === "function" ? kesefConnect : null};')();
   return K_.m;
 }
@@ -98,7 +105,6 @@ function kesefConnect() { var m = K_(); if (m.kesefConnect) return m.kesefConnec
 /** מריצים פעם אחת מהעורך (Run) כדי לאשר את כל ההרשאות שהסקריפט צריך. */
 function authorize() {
   SpreadsheetApp.getActive();
-  MailApp.getRemainingDailyQuota();
   ScriptApp.getProjectTriggers();
   CacheService.getScriptCache();
   PropertiesService.getScriptProperties();

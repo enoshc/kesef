@@ -26,9 +26,9 @@ ${partnerCard()}`}
   }
   const last=sessionStorage.getItem('kesef-url')||'';
   b.innerHTML=`<div class="card"><h2>ניהול משותף דרך גוגל שיטס</h2>
-<p class="hint" style="margin:0">מחברים את האפליקציה לגיליון גוגל שלכם. כל מה שמישהו מוסיף מופיע אצל כולם ובגיליון עצמו, אפשר לערוך גם בגיליון, והקבלות נשמרות בתיקייה בדרייב. הנתונים נשארים בחשבון הגוגל שלכם בלבד.</p></div>
+<p class="hint" style="margin:0">מחברים את האפליקציה לגיליון גוגל שלכם. כל מה שמישהו מוסיף מופיע אצל כולם ובגיליון עצמו, ואפשר לערוך גם בגיליון. הנתונים נשארים בחשבון הגוגל שלכם. האתר הזה יושב על enoshc.github.io יחד עם אתרים אחרים של אותו חשבון, אז אל תפרסמו שם עמוד נוסף.</p></div>
 <div class="card"><h2>יש לך קוד הצטרפות?</h2><p class="hint">אם השותף שלך כבר חיבר גיליון, הדבק כאן את הקוד שהוא שלח.</p>
-<textarea class="field code" id="joinCode" rows="3" placeholder="KSF1.…" aria-label="קוד הצטרפות">${esc((()=>{try{return sessionStorage.getItem('kesef-join')||''}catch{return ''}})())}</textarea>
+<textarea class="field code" id="joinCode" rows="3" placeholder="KSF2.…" aria-label="קוד הצטרפות">${esc((()=>{try{return sessionStorage.getItem('kesef-join')||''}catch{return ''}})())}</textarea>
 <label class="chk"><input type="checkbox" id="joinMerge"${!sample&&TX().length?'':' disabled'}>הוסף לגיליון גם את התנועות שכבר יש לי במכשיר</label>
 <p class="err" id="joinErr"></p>
 <button class="btn solid" data-act="join">הצטרף</button></div>
@@ -37,7 +37,7 @@ ${partnerCard()}`}
 <button class="btn solid" data-act="g-connect" id="gConnect">אישור גוגל ויצירת הגיליון</button>
 <p class="err" id="gErr"></p>
 <details class="fold"><summary>הגדרות מתקדמות</summary>
-<p class="hint">פעם אחת מדביקים כאן מפתח חיבור מגוגל (Web client). ב-Authorized JavaScript origins: https://enoshc.github.io וב-Authorized redirect URIs: https://enoshc.github.io/kesef/</p>
+<p class="hint">פעם אחת מדביקים כאן מפתח חיבור מגוגל (Web client). Authorized JavaScript origins ו־redirect חייבים להיות רק הדומיין של האפליקציה. על github.io אי אפשר להגביל לנתיב אחד, אז עדיף דומיין נפרד.</p>
 <input class="field code" id="gClient" placeholder="xxxx.apps.googleusercontent.com" value="${esc((()=>{try{return localStorage.getItem('kesef-gclient')||''}catch{return ''}})())}" aria-label="מפתח חיבור גוגל">
 <div class="btnrow"><button class="btn sm" type="button" data-act="g-save">שמור מפתח</button><a class="btn sm" href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">יצירת מפתח</a><a class="btn sm" href="https://script.google.com/home/usersettings" target="_blank" rel="noopener">הדלקת Apps Script API</a></div>
 </details>
@@ -47,7 +47,7 @@ ${partnerCard()}`}
 <li><div><b>פותחים את עורך הסקריפטים</b><p>בתפריט של הגיליון: <kbd>Extensions</kbd> ← <kbd>Apps Script</kbd> (בעברית: תוספים ← Apps Script).</p></div></li>
 <li><div><b>מדביקים את הקוד</b><p>מוחקים את מה שכתוב בעורך, מדביקים את הקוד ושומרים (סמל הדיסקט).</p><div class="btnrow" style="margin:0"><button class="btn solid sm" data-act="copy-gs">העתק את הקוד</button><button class="btn sm" data-act="show-gs">הצג את הקוד</button></div></div></li>
 <li><div><b>פורסים כאפליקציית ווב</b><p><kbd>Deploy</kbd> ← <kbd>New deployment</kbd> ← בגלגל השיניים שליד Select type בוחרים <kbd>Web app</kbd> (לא Library). ב־<kbd>Execute as</kbd> בוחרים <kbd>Me</kbd>, וב־<kbd>Who has access</kbd> בוחרים <kbd>Anyone</kbd>. לוחצים <kbd>Deploy</kbd>.</p></div></li>
-<li><div><b>מאשרים הרשאות</b><p><kbd>Authorize access</kbd> ← בוחרים את החשבון ← <kbd>Advanced</kbd> ← <kbd>Go to … (unsafe)</kbd> ← <kbd>Allow</kbd>. גוגל מזהירה כי זה סקריפט שלא עבר אישור שלהם. זה הסקריפט שלך, בגיליון שלך, והוא ניגש רק לגיליון הזה ולתיקיית הקבלות.</p></div></li>
+<li><div><b>מאשרים הרשאות</b><p><kbd>Authorize access</kbd> ← בוחרים את החשבון ← <kbd>Advanced</kbd> ← <kbd>Go to … (unsafe)</kbd> ← <kbd>Allow</kbd>. גוגל מזהירה כי זה סקריפט שלא עבר אישור שלהם. זה הסקריפט שלך, בגיליון שלך, והוא ניגש רק לגיליון הזה.</p></div></li>
 <li><div><b>מחברים</b><p><b>הכי פשוט:</b> חוזרים לגיליון, מרעננים את הדף, ובתפריט החדש <kbd>הכסף שלי</kbd> ← <kbd>חיבור לאפליקציה</kbd> לוחצים על הכפתור, או סורקים את הקוד מהטלפון. האפליקציה תתחבר לבד.</p><p>או ידנית: אחרי Deploy מופיע <kbd>Web app URL</kbd>. מעתיקים אותו, כתובת שמתחילה ב־script.google.com/macros/s/ ומסתיימת ב־<kbd>/exec</kbd>, ומדביקים:</p>
 <input class="field code" id="gsUrl" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(last)}" aria-label="כתובת ה־Web app">
 <p class="err" id="gsErr"></p><button class="btn solid" data-act="connect">חבר את הגיליון</button></div></li>
