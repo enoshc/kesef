@@ -80,6 +80,9 @@ function normWeekly(w){return {emails:Array.isArray(w?.emails)?w.emails.map(Stri
 function normIb(o){if(!o||!isFinite(+o.v))return null;const d=YMD.test(o.d)?o.d:'';const out={v:Math.round(+o.v*100)/100,ccy:String(o.ccy||'USD').slice(0,8),d,at:+o.at||0};if(isFinite(+o.pct))out.pct=Math.round(+o.pct*100)/100;return out}
 function fmtIb(ib){if(!ib)return '';const n=Math.abs(ib.v).toLocaleString('he-IL',{minimumFractionDigits:2,maximumFractionDigits:2});const c=String(ib.ccy||'').toUpperCase();if(c==='ILS'||c==='NIS')return fmt(ib.v);if(c==='USD')return (ib.v<0?'−':'')+'$'+n;return (ib.v<0?'−':'')+n+' '+c}
 function fmtPct(p){const n=Math.abs(p).toLocaleString('he-IL',{maximumFractionDigits:2});return (p>0?'+':p<0?'−':'')+n+'%'}
+function portShown(){return !!ui.portShow}
+function portNum(ib){return portShown()?fmtIb(ib):'******'}
+function portPeek(text){const on=portShown();return `<button type="button" class="peek" data-act="port-peek" aria-pressed="${on}" aria-label="${on?'הסתר את שווי התיק':'הצג את שווי התיק'}">${esc(text)}</button>`}
 function normItem(it){if(!it||(it.k!=='msg'&&it.k!=='pic'))return null;const id=String(it.id||'').replace(/[^a-z0-9]/gi,'').slice(0,40);if(!id)return null;const o={id,k:it.k,u:+it.u||0,by:String(it.by||'').slice(0,40),dv:String(it.dv||'').replace(/[^a-z0-9]/gi,'').slice(0,20),ts:+it.ts||0,text:String(it.text||'').slice(0,2000),img:String(it.img||'').replace(/[^a-z0-9]/gi,'').slice(0,40)};if(it.del)o.del=1;return o}
 function norm(d){
   const o=blank();if(!d||typeof d!=='object')return o;
@@ -503,8 +506,8 @@ function renderIbBan(){
   if(!ib)return;
   el.href='#bank';delete el.dataset.sopen;
   const when=ib.d?ib.d.slice(8)+'/'+ib.d.slice(5,7):'';
-  const pct=isFinite(ib.pct)?`<small class="${ib.pct>0?'up':ib.pct<0?'dn':''}">${esc(fmtPct(ib.pct))}${when?' · '+esc(when):''}</small>`:`<small class="k">${when?esc(when):'שווי סגירה'}</small>`;
-  el.innerHTML=`<span><small class="k">אינטראקטיב</small><b>${esc(fmtIb(ib))}</b></span>${pct}`;
+  const pct=portShown()&&isFinite(ib.pct)?`<small class="${ib.pct>0?'up':ib.pct<0?'dn':''}">${esc(fmtPct(ib.pct))}${when?' · '+esc(when):''}</small>`:`<small class="k">${when?esc(when):'שווי סגירה'}</small>`;
+  el.innerHTML=`<span><small class="k">אינטראקטיב</small><b>${portPeek(portNum(ib))}</b></span>${pct}`;
 }
 let showAllAlerts=false;
 function renderAlerts(){
@@ -1933,7 +1936,7 @@ function renderBank(){
   const top=[...cats].sort((a,b)=>b[1]-a[1]).slice(0,6);
   const nAc={card:0,bank:0,'':0};TX().forEach(t=>{const a=acct(t);if(a in nAc)nAc[a]++});
   const byYm=new Map();inst.forEach(x=>{const o=byYm.get(x.ym)||[];o.push(x);byYm.set(x.ym,o)});
-  const pf=(x,title,what,sec)=>x?`<div class="card"><h2>${title}</h2><p class="fcbig">${esc(fmtIb(x))}</p>${isFinite(x.pct)?`<p class="hint">${x.pct>0?'עלייה':x.pct<0?'ירידה':'בלי שינוי'} של ${esc(fmtPct(x.pct))} מול הדוח הקודם.</p>`:''}<p class="hint">${what}${x.d?` · ${esc(dd(x.d))}`:''}. מתעדכן כל בוקר, לא בזמן אמת.</p>
+  const pf=(x,title,what,sec)=>x?`<div class="card"><h2>${title}</h2><p class="fcbig">${portPeek(portNum(x))}</p>${portShown()&&isFinite(x.pct)?`<p class="hint">${x.pct>0?'עלייה':x.pct<0?'ירידה':'בלי שינוי'} של ${esc(fmtPct(x.pct))} מול הדוח הקודם.</p>`:'<p class="hint">השווי מוסתר. לוחצים על הכוכביות כדי לראות.</p>'}<p class="hint">${what}${x.d?` · ${esc(dd(x.d))}`:''}. מתעדכן כל בוקר, לא בזמן אמת.</p>
 <p class="hint" style="margin:12px 0 0"><a href="#settings" data-sopen="${sec}">הגדרות החיבור</a></p></div>`:'';
   b.innerHTML=`${pf(S.ib,'תיק אינטראקטיב','שווי סגירה','s-ib')}${pf(S.bn,'בינאנס','שווי בזמן המשיכה','s-bn')}
 <div class="card"><h2>יתרה בבנק</h2>
@@ -1967,13 +1970,14 @@ ${r.cand.length?`<h3 class="h3">תנועות של בדיוק ${esc(fmt(Math.abs(
 <div class="btnrow"><button class="btn sm" data-act="bal-anchor" data-v="${v}">זה בסדר, קבע את היתרה הזו כנקודת התחלה</button></div>`;
   renderBank();hydrate($('#balRes'))};
 ACT['bal-anchor']=b=>{const v=+b.dataset.v;change(()=>{S.ex.bal={d:todayStr,v}},{cfg:true,undo:false});ui.balRes='';toast(`נקודת ההתחלה עודכנה ל־${fmt(v)} היום`);renderBank()};
+ACT['port-peek']=()=>{ui.portShow=!ui.portShow;render()};
 function renderSetBank(){const ex=S.ex;$('#setBank').innerHTML=`<div class="gset"><label>יום החיוב בחודש<select class="field" id="exBill">${Array.from({length:28},(_,i)=>i+1).map(d=>`<option value="${d}"${d===ex.bill?' selected':''}>${d}</option>`).join('')}</select></label>
 <label>עסקאות עד יום<select class="field" id="exCut">${Array.from({length:28},(_,i)=>i+1).map(d=>`<option value="${d}"${d===ex.cut?' selected':''}>${d}</option>`).join('')}</select></label>
 <label>להתריע כשהיתרה תרד מתחת ל־<input class="field" id="exMin" type="number" inputmode="numeric" step="100" value="${ex.minBal}"></label></div>
 <p class="hint" style="margin:0">עסקה עד היום שבחרת נכנסת לחיוב של אותו חודש, ואחריו לחיוב של החודש הבא. ב־max זה בדרך כלל עד ה־7 לחודש. כשיש תאריך חיוב מהקובץ, הוא קובע.</p>`}
 function renderSetIb(){const el=$('#setIb');if(!el)return;const ib=S.ib;
   el.innerHTML=`<p class="hint">פעם אחת בפורטל של אינטראקטיב: Performance & Reports, Flex Queries. יוצרים שאילתה עם Net Asset Value (NAV) in Base ליום העסקים האחרון. מפעילים Flex Web Service ויוצרים Token. מדביקים כאן את שניהם. הסיסמה לא נשמרת.</p>
-${ib?`<p class="hint">עודכן לאחרונה: <b>${esc(fmtIb(ib))}</b>${ib.d?` · דוח ${esc(dd(ib.d))}`:''}.</p>`:''}
+${ib?`<p class="hint">עודכן לאחרונה: <b>${portPeek(portNum(ib))}</b>${ib.d?` · דוח ${esc(dd(ib.d))}`:''}.</p>`:''}
 <label class="lbl" for="ibTok">Token</label>
 <input class="field" id="ibTok" type="password" autocomplete="off" placeholder="המפתח מהפורטל">
 <label class="lbl" for="ibQ">מספר השאילתה</label>
@@ -1992,13 +1996,13 @@ ACT['ib-save']=async btn=>{
       return;
     }
     if(r.ib){S.ib=normIb(r.ib);try{localStorage.setItem('kesef-ib',JSON.stringify(S.ib))}catch{}}
-    $('#ibTok').value='';toast(S.ib?`התיק עודכן: ${fmtIb(S.ib)}. מעכשיו כל בוקר.`:'החיבור נשמר');render();
+    $('#ibTok').value='';toast(S.ib?'התיק עודכן. מעכשיו כל בוקר.':'החיבור נשמר');render();
   }catch(e){er.textContent=errText(e)}
   finally{btn.disabled=false}
 };
 function renderSetBn(){const el=$('#setBn');if(!el)return;const bn=S.bn;
   el.innerHTML=`<p class="hint">בבינאנס: More, ואז API Management, Create API, System generated. שם: kesef. מסמנים רק Enable Reading. בלי מסחר, בלי משיכה, ובלי הגבלת IP. מעתיקים את ה-API Key ואת ה-Secret. הם לא נשמרים בטלפון.</p>
-${bn?`<p class="hint">עודכן לאחרונה: <b>${esc(fmtIb(bn))}</b>${bn.d?` · ${esc(dd(bn.d))}`:''}.</p>`:''}
+${bn?`<p class="hint">עודכן לאחרונה: <b>${portPeek(portNum(bn))}</b>${bn.d?` · ${esc(dd(bn.d))}`:''}.</p>`:''}
 <label class="lbl" for="bnKey">API Key</label>
 <input class="field" id="bnKey" type="password" autocomplete="off" placeholder="המפתח">
 <label class="lbl" for="bnSec">Secret</label>
@@ -2017,7 +2021,7 @@ ACT['bn-save']=async btn=>{
       return;
     }
     if(r.bn){S.bn=normIb(r.bn);try{localStorage.setItem('kesef-bn',JSON.stringify(S.bn))}catch{}}
-    $('#bnKey').value='';$('#bnSec').value='';toast(S.bn?`בינאנס עודכן: ${fmtIb(S.bn)}. מעכשיו כל בוקר.`:'החיבור נשמר');render();
+    $('#bnKey').value='';$('#bnSec').value='';toast(S.bn?'בינאנס עודכן. מעכשיו כל בוקר.':'החיבור נשמר');render();
   }catch(e){er.textContent=errText(e)}
   finally{btn.disabled=false}
 };

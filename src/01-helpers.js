@@ -78,6 +78,9 @@ function normWeekly(w){return {emails:Array.isArray(w?.emails)?w.emails.map(Stri
 function normIb(o){if(!o||!isFinite(+o.v))return null;const d=YMD.test(o.d)?o.d:'';const out={v:Math.round(+o.v*100)/100,ccy:String(o.ccy||'USD').slice(0,8),d,at:+o.at||0};if(isFinite(+o.pct))out.pct=Math.round(+o.pct*100)/100;return out}
 function fmtIb(ib){if(!ib)return '';const n=Math.abs(ib.v).toLocaleString('he-IL',{minimumFractionDigits:2,maximumFractionDigits:2});const c=String(ib.ccy||'').toUpperCase();if(c==='ILS'||c==='NIS')return fmt(ib.v);if(c==='USD')return (ib.v<0?'−':'')+'$'+n;return (ib.v<0?'−':'')+n+' '+c}
 function fmtPct(p){const n=Math.abs(p).toLocaleString('he-IL',{maximumFractionDigits:2});return (p>0?'+':p<0?'−':'')+n+'%'}
+function portShown(){return !!ui.portShow}
+function portNum(ib){return portShown()?fmtIb(ib):'******'}
+function portPeek(text){const on=portShown();return `<button type="button" class="peek" data-act="port-peek" aria-pressed="${on}" aria-label="${on?'הסתר את שווי התיק':'הצג את שווי התיק'}">${esc(text)}</button>`}
 function normItem(it){if(!it||(it.k!=='msg'&&it.k!=='pic'))return null;const id=String(it.id||'').replace(/[^a-z0-9]/gi,'').slice(0,40);if(!id)return null;const o={id,k:it.k,u:+it.u||0,by:String(it.by||'').slice(0,40),dv:String(it.dv||'').replace(/[^a-z0-9]/gi,'').slice(0,20),ts:+it.ts||0,text:String(it.text||'').slice(0,2000),img:String(it.img||'').replace(/[^a-z0-9]/gi,'').slice(0,40)};if(it.del)o.del=1;return o}
 function norm(d){
   const o=blank();if(!d||typeof d!=='object')return o;

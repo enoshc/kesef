@@ -32,8 +32,8 @@ function renderIbBan(){
   if(!ib)return;
   el.href='#bank';delete el.dataset.sopen;
   const when=ib.d?ib.d.slice(8)+'/'+ib.d.slice(5,7):'';
-  const pct=isFinite(ib.pct)?`<small class="${ib.pct>0?'up':ib.pct<0?'dn':''}">${esc(fmtPct(ib.pct))}${when?' · '+esc(when):''}</small>`:`<small class="k">${when?esc(when):'שווי סגירה'}</small>`;
-  el.innerHTML=`<span><small class="k">אינטראקטיב</small><b>${esc(fmtIb(ib))}</b></span>${pct}`;
+  const pct=portShown()&&isFinite(ib.pct)?`<small class="${ib.pct>0?'up':ib.pct<0?'dn':''}">${esc(fmtPct(ib.pct))}${when?' · '+esc(when):''}</small>`:`<small class="k">${when?esc(when):'שווי סגירה'}</small>`;
+  el.innerHTML=`<span><small class="k">אינטראקטיב</small><b>${portPeek(portNum(ib))}</b></span>${pct}`;
 }
 let showAllAlerts=false;
 function renderAlerts(){
