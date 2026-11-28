@@ -359,6 +359,29 @@ function urlProblem(u){
 }
 const CONNECT_HELP='לא הצלחתי להתחבר לגיליון. בדוק שבחלון הפריסה נבחר Web app, ש־Who has access הוא Anyone (ולא Anyone with Google account), ושאישרת את ההרשאות. אם שינית משהו, צריך לפרוס שוב ולהעתיק את הכתובת החדשה.';
 
+const GCONNECT={
+  id(){try{return localStorage.getItem('kesef-gclient')||''}catch{return ''}},
+  lib(){if(window.google?.accounts?.oauth2)return Promise.resolve();return new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=()=>res();s.onerror=()=>rej(new Error('lib'));document.head.appendChild(s)})},
+  token(){const id=this.id();if(!id)return Promise.reject(new Error('noclient'));return this.lib().then(()=>new Promise((resolve,reject)=>{const tc=google.accounts.oauth2.initTokenClient({client_id:id,scope:['https://www.googleapis.com/auth/spreadsheets','https://www.googleapis.com/auth/drive.file','https://www.googleapis.com/auth/script.projects','https://www.googleapis.com/auth/script.deployments'].join(' '),callback:r=>{if(r&&r.access_token)resolve(r.access_token);else reject(new Error(r&&r.error||'auth'))},error_callback:e=>reject(new Error(e&&e.type||'auth'))});tc.requestAccessToken({prompt:'consent'})}))},
+  async api(tok,url,body,method){const r=await fetch(url,{method:method||'POST',headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch{}if(!r.ok){const e=new Error((j&&j.error&&(j.error.message||j.error.status))||t.slice(0,180)||('http '+r.status));e.status=r.status;throw e}return j},
+  async finish(url,popup){let opened=false;for(let i=0;i<24;i++){try{await connectNew(url);if(popup&&!popup.closed)popup.close();return}catch(e){const m=String(e&&e.message||e);if(m!=='notjson'&&m!=='server')throw e;if(!opened){opened=true;if(popup&&!popup.closed)popup.location.href=url;else window.open(url,'_blank')}await new Promise(r=>setTimeout(r,3000))}}throw new Error('allow')},
+  explain(e){const m=String(e&&e.message||e);if(m==='noclient')return 'חסר מפתח חיבור לגוגל. מדביקים אותו פעם אחת תחת «אם האישור לא נפתח».';if(m==='popup_closed'||m==='access_denied')return 'האישור בוטל.';if(m==='lib')return 'לא נטען חלון גוגל. בדוק שיש אינטרנט.';if(/has not been used|is disabled|Apps Script API/i.test(m)||e.status===403)return 'פעם אחת מדליקים את Google Apps Script API (הקישור למטה), ואז לוחצים שוב.';if(m==='allow')return 'בחלון של גוגל לוחצים Allow, ואז שוב על הכפתור.';if(m==='noexec')return 'הגיליון נוצר, אבל גוגל לא החזירה כתובת חיבור.';return 'לא הצלחתי לסיים. '+m.slice(0,180)},
+  async run(btn){const er=$('#gErr');if(er)er.textContent='';const popup=window.open('about:blank','_blank');btn.disabled=true;const prev=btn.textContent;
+    try{btn.textContent='ממתין לאישור גוגל…';const tok=await this.token();btn.textContent='יוצר את הגיליון…';
+      const ss=await this.api(tok,'https://sheets.googleapis.com/v4/spreadsheets',{properties:{title:'הכסף שלי',locale:'he_IL',timeZone:'Asia/Jerusalem'}});
+      btn.textContent='מתקין את החיבור…';
+      const proj=await this.api(tok,'https://script.googleapis.com/v1/projects',{title:'הכסף שלי',parentId:ss.spreadsheetId});
+      const code=await (await fetch('apps-script.gs',{cache:'no-store'})).text();
+      const manifest={timeZone:'Asia/Jerusalem',exceptionLogging:'STACKDRIVER',runtimeVersion:'V8',oauthScopes:['https://www.googleapis.com/auth/spreadsheets.currentonly','https://www.googleapis.com/auth/drive','https://www.googleapis.com/auth/script.scriptapp','https://www.googleapis.com/auth/script.external_request','https://www.googleapis.com/auth/script.send_mail','https://www.googleapis.com/auth/userinfo.email'],webapp:{executeAs:'USER_DEPLOYING',access:'ANYONE_ANONYMOUS'}};
+      await this.api(tok,'https://script.googleapis.com/v1/projects/'+proj.scriptId+'/content',{files:[{name:'appsscript',type:'JSON',source:JSON.stringify(manifest)},{name:'Code',type:'SERVER_JS',source:code}]},'PUT');
+      const ver=await this.api(tok,'https://script.googleapis.com/v1/projects/'+proj.scriptId+'/versions',{description:'kesef'});
+      const dep=await this.api(tok,'https://script.googleapis.com/v1/projects/'+proj.scriptId+'/deployments',{versionNumber:ver.versionNumber,manifestFileName:'appsscript',description:'הכסף שלי'});
+      const url=(dep.entryPoints||[]).map(p=>p.webApp&&p.webApp.url).find(Boolean);if(!url)throw new Error('noexec');
+      btn.textContent='נשאר לאשר לגוגל…';await this.finish(url,popup);
+      toast('הגיליון נוצר ומחובר');location.hash='#sync';renderSync();
+    }catch(e){if(popup&&!popup.closed)popup.close();if(er)er.textContent=this.explain(e);btn.disabled=false;btn.textContent=prev}}
+};
+
 async function connectNew(url){
   url=url.trim();if(!validUrl(url))throw new Error('url');
   const key=rid(24);const res=await Sync.call({action:'pair'},url,key);
@@ -708,7 +731,16 @@ ${partnerCard()}`}
 <label class="chk"><input type="checkbox" id="joinMerge"${!sample&&TX().length?'':' disabled'}>הוסף לגיליון גם את התנועות שכבר יש לי במכשיר</label>
 <p class="err" id="joinErr"></p>
 <button class="btn solid" data-act="join">הצטרף</button></div>
-<div class="card"><h2>חיבור גיליון חדש</h2><p class="hint">פעם אחת, כחמש דקות. הכי נוח לעשות את זה במחשב, ואחר כך כל השאר מצטרפים מהטלפון עם קוד.</p>
+<div class="card"><h2>חיבור גיליון חדש</h2>
+<p class="hint">לוחצים פעם אחת. גוגל מבקשת אישור, והאפליקציה יוצרת את הגיליון ומחברת אותו. אם גוגל כותבת שהאפליקציה לא אומתה: מתקדם, ואז אישור.</p>
+<button class="btn solid" data-act="g-connect" id="gConnect">אישור גוגל ויצירת הגיליון</button>
+<p class="err" id="gErr"></p>
+<details class="fold"><summary>אם האישור לא נפתח</summary>
+<p class="hint">פעם אחת מדביקים כאן מפתח חיבור מגוגל (Web client). המקור המורשה: https://enoshc.github.io</p>
+<input class="field code" id="gClient" placeholder="xxxx.apps.googleusercontent.com" value="${esc((()=>{try{return localStorage.getItem('kesef-gclient')||''}catch{return ''}})())}" aria-label="מפתח חיבור גוגל">
+<div class="btnrow"><button class="btn sm" type="button" data-act="g-save">שמור מפתח</button><a class="btn sm" href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">יצירת מפתח</a><a class="btn sm" href="https://script.google.com/home/usersettings" target="_blank" rel="noopener">הדלקת Apps Script API</a></div>
+</details>
+<details class="fold"><summary>הדרך הישנה</summary>
 <ol class="steps">
 <li><div><b>פותחים גיליון חדש</b><p>נכנסים ל־<a href="https://sheets.new" target="_blank" rel="noopener">sheets.new</a> ונותנים לו שם, למשל "הכסף שלי".</p></div></li>
 <li><div><b>פותחים את עורך הסקריפטים</b><p>בתפריט של הגיליון: <kbd>Extensions</kbd> ← <kbd>Apps Script</kbd> (בעברית: תוספים ← Apps Script).</p></div></li>
@@ -719,6 +751,7 @@ ${partnerCard()}`}
 <input class="field code" id="gsUrl" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(last)}" aria-label="כתובת ה־Web app">
 <p class="err" id="gsErr"></p><button class="btn solid" data-act="connect">חבר את הגיליון</button></div></li>
 </ol>
+</details>
 <p class="hint">${sample?'נתוני הדוגמה לא יעלו לגיליון.':'התנועות שכבר יש לך במכשיר יעלו לגיליון.'}</p></div>`;
 }
 
@@ -1094,6 +1127,8 @@ const ACT={
   'ing-copy-and':()=>copyText(JSON.stringify({action:'ingest',tok:ING.tok,text:'[sms_message]',src:'SMS'}),'גוף הבקשה למקרודרויד הועתק','גוף הבקשה'),
   'ing-test':async(btn)=>{const text=$('#ingTest').value.trim();if(!text){toast('הדבק קודם הודעה מהבנק או מחברת האשראי');return}btn.disabled=true;
     try{const r=await Sync.call({action:'ing-test',text});if(!r.ok)throw new Error(r.err||'err');ING.res=r;renderSync()}catch(e){toast(errText(e))}finally{btn.disabled=false}},
+  'g-save':()=>{const v=($('#gClient')?.value||'').trim();if(!/\.apps\.googleusercontent\.com$/.test(v)){$('#gErr').textContent='המפתח צריך להסתיים ב־apps.googleusercontent.com';return}try{localStorage.setItem('kesef-gclient',v)}catch{}$('#gErr').textContent='';toast('המפתח נשמר. אפשר ללחוץ על אישור גוגל')},
+  'g-connect':btn=>GCONNECT.run(btn),
   'copy-gs':async()=>{await loadGS();if(!GS){toast('הקוד עוד לא נטען, בדוק חיבור לאינטרנט ונסה שוב');return}copyText(GS,'הקוד הועתק. הדבק אותו בעורך של Apps Script','קוד הסקריפט')},
   'show-gs':async()=>{await loadGS();if(GS)showText('קוד הסקריפט','מעתיקים את כל הטקסט ומדביקים בעורך של Apps Script.',GS)},
   connect:async(btn)=>{const url=$('#gsUrl').value.trim(),er=$('#gsErr');er.textContent='';try{sessionStorage.setItem('kesef-url',url)}catch{}
