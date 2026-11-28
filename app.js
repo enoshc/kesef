@@ -463,8 +463,8 @@ function renderHome(){
 function renderIbBan(){
   const el=$('#ibBan');if(!el)return;
   const ib=S.ib;
-  el.hidden=false;
-  if(!ib){el.href='#settings';el.dataset.sopen='s-ib';el.innerHTML=`<span><b>אינטראקטיב</b><small class="k">שווי התיק, כל בוקר</small></span><span class="lnk">חבר</span>`;return}
+  el.hidden=!ib;
+  if(!ib)return;
   el.href='#bank';delete el.dataset.sopen;
   const when=ib.d?ib.d.slice(8)+'/'+ib.d.slice(5,7):'';
   const pct=isFinite(ib.pct)?`<small class="${ib.pct>0?'up':ib.pct<0?'dn':''}">${esc(fmtPct(ib.pct))}${when?' · '+esc(when):''}</small>`:`<small class="k">${when?esc(when):'שווי סגירה'}</small>`;
@@ -480,6 +480,7 @@ function poloPlan(){
 }
 function renderPoloBan(){
   const el=$('#poloBan');if(!el)return;
+  if(!(S.rec||[]).some(r=>r.on&&/פולו/.test(r.n||''))){el.hidden=true;return}
   const p=poloPlan(),pct=p.n?Math.round(p.paidN/p.n*100):0;
   el.hidden=false;el.href='#budget';
   el.innerHTML=`<span class="k">ביטוח הפולו · ביטוח ישיר · עד 28/2/2027</span>
@@ -1433,19 +1434,6 @@ function renderRecList(){
   const l=S.rec.slice().sort((a,b)=>(b.on-a.on)||a.day-b.day);
   $('#recList').innerHTML=l.length?l.map(r=>{const c=cat(r.c);const tail=r.end?`, עד ${r.end.slice(5)}/${r.end.slice(0,4)}`:(/פולו/.test(r.n)?`, ${fmt(Math.round(r.a*12))} לשנה`:'');return `<button class="recr${r.on?'':' off'}" data-rec="${esc(r.id)}"><span class="ri" style="--c:${col(c)}"><svg class="ic"><use href="#i-repeat"/></svg></span><span><b>${esc(r.n||c?.name||'')}</b><small>${esc(c?.name||'')}, כל ${r.day} בחודש${tail}${r.on?'':', מושהית'}</small></span><span class="amt2" style="${r.t==='inc'?'color:var(--inc)':''}">${r.t==='inc'?'+':''}${esc(fmt(r.a))}</span></button>`}).join(''):'<p class="hint" style="margin:0">עוד אין קבועות. אפשר להוסיף כאן, או לסמן "חוזרת כל חודש" כשמוסיפים הוצאה.</p>';
 }
-function seedPolo(){
-  if(sample||SY.ro)return;
-  try{if(localStorage.getItem('kesef-polo2')==='1')return}catch{}
-  const c=S.cats.find(x=>x.k==='exp'&&!x.int&&/תחבורה/.test(x.name))||S.cats.find(x=>x.k==='exp'&&!x.int&&/ביטוח/.test(x.name));
-  if(!c)return;
-  const rows=[{key:'חובה',n:'חובה · ישיר · פולו 2016',a:Math.round(2816/12*100)/100},{key:'צד',n:'צד ג׳ · ישיר · פולו 2016',a:Math.round(3496/12*100)/100}];
-  try{localStorage.setItem('kesef-polo2','1')}catch{}
-  change(()=>{rows.forEach(row=>{
-    const r=S.rec.find(x=>/פולו/.test(x.n)&&x.n.includes(row.key));
-    if(r)Object.assign(r,{n:row.n,a:row.a,day:28,end:'2027-01',on:true,start:r.start&&r.start<'2026-12'?r.start:'2026-12'});
-    else S.rec.push({id:rid(8),n:row.n,a:row.a,t:'exp',c:c.id,day:28,start:'2026-12',end:'2027-01',skip:[],on:true});
-  })},{cfg:true,undo:false});
-}
 let recEdit=null,recType='exp';
 function recCats(sel){const l=S.cats.filter(c=>c.k===recType);$('#recC').innerHTML=l.map(c=>`<option value="${esc(c.id)}"${c.id===sel?' selected':''}>${esc(c.name)}</option>`).join('')}
 function openRec(id){
@@ -2108,23 +2096,34 @@ document.addEventListener('click',e=>{
 
 /* ---------- app lock: Face ID / Touch ID + code, per device ---------- */
 const LOCK={k:'kesef-lock',c:null,locked:false,hid:0,
-  load(){try{this.c=JSON.parse(localStorage.getItem(this.k)||'null')}catch{this.c=null}},
+  load(){try{this.c=JSON.parse(localStorage.getItem(this.k)||'null')}catch{this.c=null}if(this.c&&!this.c.g){if(!(+this.c.d))this.c.d=5;this.c.g=1;this.save()}},
   save(){try{if(this.c)localStorage.setItem(this.k,JSON.stringify(this.c));else localStorage.removeItem(this.k)}catch{}},
   on(){return !!this.c?.h},
   async hash(pin,salt){return b64u(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+':'+pin)))},
+  async kdf(pin,salt){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveBits']);return b64u(await crypto.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode(salt),iterations:310000,hash:'SHA-256'},k,256))},
+  async check(pin){const c=this.c;if(c.v===2)return await this.kdf(pin,c.s)===c.h;if(await this.hash(pin,c.s)!==c.h)return false;c.h=await this.kdf(pin,c.s);c.v=2;this.save();return true},
+  wait(){const u=+this.c?.until||0;return Math.max(0,Math.ceil((u-Date.now())/1000))},
   async bioOk(){try{return !!(window.PublicKeyCredential&&window.isSecureContext&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())}catch{return false}},
   async enroll(){const c=await navigator.credentials.create({publicKey:{rp:{name:'הכסף שלי'},user:{id:crypto.getRandomValues(new Uint8Array(16)),name:'kesef-'+ui.dev,displayName:S.profile.name||'הכסף שלי'},challenge:crypto.getRandomValues(new Uint8Array(32)),pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'discouraged'},timeout:60000,attestation:'none'}});if(!c)throw new Error('cancel');return b64u(c.rawId)},
   async bio(){const a=await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:'public-key',id:fromB64u(this.c.cred)}],userVerification:'required',timeout:60000}});return !!a},
   n:0,
-  show(){if(/KesefIOS/.test(navigator.userAgent))return;if(!this.on()||this.locked)return;this.locked=true;const n=++this.n;$('#lock').hidden=false;document.body.classList.add('locked');$('#lockErr').textContent='';$('#lockPin').value='';$('#lockT').textContent=(S.profile.name||'הכסף שלי')+' נעול';const face=!!this.c.cred;$('#lock').classList.toggle('is-face',face);if(!face)return;this.bio().then(ok=>{if(this.n!==n||!this.locked)return;if(ok){this.hide();return}$('#lock').classList.remove('is-face');$('#lockErr').textContent='הזיהוי לא הצליח. אפשר להקליד את הקוד.';$('#lockPin').focus()}).catch(()=>{if(this.n!==n||!this.locked)return;$('#lock').classList.remove('is-face');$('#lockErr').textContent='הזיהוי לא הצליח. אפשר להקליד את הקוד.';$('#lockPin').focus()})},
+  show(){if(/KesefIOS/.test(navigator.userAgent))return;if(!this.on()||this.locked)return;this.locked=true;const n=++this.n;$('#lock').hidden=false;document.body.classList.add('locked');$('#lockErr').textContent='';$('#lockPin').value='';$('#lockT').textContent=(S.profile.name||'הכסף שלי')+' נעול';$('#lockBio').hidden=true;if(!this.c.cred){$('#lock').classList.remove('is-face');return}this.tryBio()},
+  tryBio(){if(!this.locked||!this.c?.cred)return;const n=++this.n;$('#lock').classList.add('is-face');$('#lockBio').hidden=true;$('#lockErr').textContent='';
+    const fail=()=>{if(this.n!==n||!this.locked)return;$('#lock').classList.remove('is-face');$('#lockBio').hidden=false;$('#lockErr').textContent='נגיעה בכפתור פותחת עם Face ID. אפשר גם להקליד את הקוד.'};
+    this.bio().then(ok=>{if(this.n!==n||!this.locked)return;if(ok)this.hide();else fail()}).catch(fail)},
   hide(){this.n++;this.locked=false;$('#lock').hidden=true;$('#lock').classList.remove('is-face');document.body.classList.remove('locked')}
 };
 LOCK.load();
-$('#lockF').addEventListener('submit',async e=>{e.preventDefault();const v=$('#lockPin').value.trim();if(!v)return;if(await LOCK.hash(v,LOCK.c.s)===LOCK.c.h){LOCK.hide();LOCK.c.bad=0;LOCK.save()}else{LOCK.c.bad=(LOCK.c.bad||0)+1;LOCK.save();$('#lockErr').textContent='קוד שגוי';$('#lockPin').value='';$('#lockPin').focus()}});
+$('#lockF').addEventListener('submit',async e=>{e.preventDefault();const v=$('#lockPin').value.trim();if(!v)return;
+  const w=LOCK.wait();if(w){$('#lockErr').textContent=`יותר מדי ניסיונות. אפשר לנסות שוב בעוד ${w} שניות`;$('#lockPin').value='';return}
+  if(await LOCK.check(v)){LOCK.hide();LOCK.c.bad=0;LOCK.c.until=0;LOCK.save()}
+  else{const b=LOCK.c.bad=(LOCK.c.bad||0)+1;if(b>=5)LOCK.c.until=Date.now()+Math.min(900,30*2**(b-5))*1000;LOCK.save();const w2=LOCK.wait();$('#lockErr').textContent=w2?`קוד שגוי. אפשר לנסות שוב בעוד ${w2} שניות`:'קוד שגוי';$('#lockPin').value='';$('#lockPin').focus()}});
+$('#lockBio').addEventListener('click',()=>LOCK.tryBio());
+$('#lockIc').addEventListener('click',()=>{if(!$('#lock').classList.contains('is-face'))LOCK.tryBio()});
 $('#lockForgot').addEventListener('click',async()=>{if(!(await ask('לאפס את המכשיר?',`הנעילה תבוטל וכל הנתונים יימחקו מהמכשיר הזה.${SY.on?' בגיליון המשותף לא יימחק כלום, ואפשר להצטרף שוב עם קוד הצטרפות.':' בלי גיבוי הם לא יחזרו.'}`,'מחק ואפס',true)))return;try{localStorage.clear();sessionStorage.clear()}catch{}try{indexedDB.deleteDatabase('kesef')}catch{}location.reload()});
 document.addEventListener('visibilitychange',()=>{if(!LOCK.on())return;if(document.visibilityState!=='visible'){LOCK.hid=Date.now();if(!(+LOCK.c.d))LOCK.show()}else if(!LOCK.locked&&Date.now()-LOCK.hid>(+LOCK.c.d||0)*60000)LOCK.show()});
-async function renderLockCard(){const el=$('#lockCard');if(!el)return;const bio=await LOCK.bioOk(),on=LOCK.on(),d=+(LOCK.c?.d||0);
-  const delay=`<label class="lbl" for="lkD" style="display:block;margin-top:10px">לנעול</label><select class="field" id="lkD">${[[0,'מיד כשיוצאים מהאפליקציה'],[1,'אחרי דקה'],[5,'אחרי 5 דקות'],[15,'אחרי רבע שעה']].map(([v,l])=>`<option value="${v}"${v===d?' selected':''}>${l}</option>`).join('')}</select>`;
+async function renderLockCard(){const el=$('#lockCard');if(!el)return;const bio=await LOCK.bioOk(),on=LOCK.on(),d=LOCK.c?+(LOCK.c.d||0):5;
+  const delay=`<label class="lbl" for="lkD" style="display:block;margin-top:10px">לנעול</label><select class="field" id="lkD">${[[0,'מיד כשיוצאים מהאפליקציה'],[1,'אחרי דקה'],[5,'אחרי 5 דקות'],[15,'אחרי רבע שעה'],[60,'אחרי שעה'],[240,'אחרי 4 שעות']].map(([v,l])=>`<option value="${v}"${v===d?' selected':''}>${l}</option>`).join('')}</select>`;
   el.innerHTML=`<p class="hint">מי שמחזיק את הטלפון לא יראה את הנתונים בלי ${bio?'Face ID, טביעת אצבע או ':''}קוד. ההגדרה רק למכשיר הזה. זו נעילת מסך: הנתונים עצמם שמורים במכשיר ובגיליון כרגיל.</p>
 ${on?`<p class="okt" style="margin:0">הנעילה פעילה${LOCK.c.cred?', עם '+(PUSH.ios()?'Face ID':'זיהוי ביומטרי'):''}</p>${delay}<div class="btnrow"><button class="btn sm" data-act="lk-now">נעל עכשיו</button><button class="btn danger sm" data-act="lk-off">כבה נעילה</button></div>`
 :`<div class="row2"><label>קוד (4 עד 8 ספרות)<input class="field" id="lkP1" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"></label><label>שוב, לאימות<input class="field" id="lkP2" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"></label></div>
@@ -2133,7 +2132,7 @@ ${bio?'<label class="chk"><input type="checkbox" id="lkBio" checked>לפתוח �
 Object.assign(ACT,{
   'lk-on':async b=>{const p1=$('#lkP1').value.trim(),p2=$('#lkP2').value.trim(),er=$('#lkErr');er.textContent='';
     if(!/^\d{4,8}$/.test(p1)){er.textContent='הקוד צריך להיות 4 עד 8 ספרות.';return}if(p1!==p2){er.textContent='הקודים לא זהים.';return}
-    b.disabled=true;const s=rid(16),c={s,h:await LOCK.hash(p1,s),d:+$('#lkD').value||0};
+    b.disabled=true;const s=rid(16),c={s,h:await LOCK.kdf(p1,s),v:2,g:1,d:+$('#lkD').value||0};
     if($('#lkBio')?.checked){try{c.cred=await LOCK.enroll()}catch(e){toast('הזיהוי הביומטרי לא הופעל, הנעילה תעבוד עם קוד')}}
     LOCK.c=c;LOCK.save();renderLockCard();toast('הנעילה הופעלה. בפעם הבאה שתפתח את האפליקציה היא תבקש לזהות אותך')},
   'lk-off':async()=>{if(!(await ask('לכבות את הנעילה?','האפליקציה תיפתח בלי זיהוי במכשיר הזה.','כבה')))return;LOCK.show();const done=()=>{LOCK.c=null;LOCK.save();renderLockCard();toast('הנעילה כבויה')};
@@ -2151,7 +2150,7 @@ document.addEventListener('submit',e=>{if(SY.on&&SY.ro&&!e.target.closest('#lock
 document.addEventListener('change',e=>{if(SY.on&&SY.ro&&e.target.closest('#impFile,#albFile,#bkFile,#txFile,#pFile')){e.target.value='';roStop(e)}},true);
 
 /* ---------- boot ---------- */
-load();if(LOCK.on())LOCK.show();takeJoinHash();document.body.classList.toggle('ro',!!(SY.on&&SY.ro));seedPolo();runRec(true);route();loadAvatar();resetIdle();if(SY.on){saveSyncInfo();setTimeout(()=>PUSH.refresh(),4000)}
+load();if(LOCK.on())LOCK.show();takeJoinHash();document.body.classList.toggle('ro',!!(SY.on&&SY.ro));runRec(true);route();loadAvatar();resetIdle();if(SY.on){saveSyncInfo();setTimeout(()=>PUSH.refresh(),4000)}
 if(SY.on){setSync('ok');Sync.run(true)}
 setInterval(()=>{if(SY.on&&document.visibilityState==='visible')Sync.run()},20000);
 setInterval(()=>{if(SY.on)chrome()},30000);
