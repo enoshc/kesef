@@ -32,8 +32,8 @@ const ACT={
   connect:async(btn)=>{const url=($('#gsUrl')?.value||sessionStorage.getItem('kesef-url')||'').trim(),er=$('#gsErr');if(er)er.textContent='';try{sessionStorage.setItem('kesef-url',url)}catch{}
     const pr=urlProblem(url);if(pr){if(er)er.textContent=pr;return}
     if(btn){btn.disabled=true;btn.textContent='מתחבר…'}try{await connectNew(url,sessionStorage.getItem('kesef-proof')||'');try{sessionStorage.removeItem('kesef-proof')}catch{}toast('הגיליון חובר. עכשיו אפשר לשלוח קוד הצטרפות לשותף');location.hash='#sync';renderSync()}catch(e){const m=String(e&&e.message||'');if(er)er.textContent=(m==='paired'||m==='busy'||m==='server'||m==='proof')?errText(e):CONNECT_HELP;if(btn){btn.disabled=false;btn.textContent='חבר את הגיליון'}}},
-  join:async(btn)=>{const er=$('#joinErr');er.textContent='';const code=$('#joinCode').value;if(!dec(code)){er.textContent='הקוד לא נראה תקין. הוא מתחיל ב־KSF1 או ב־KSF2.';return}
-    btn.disabled=true;btn.textContent='מצטרף…';try{await connectJoin(code,$('#joinMerge').checked);toast('הצטרפת לחשבון המשותף');renderSync()}catch(e){er.textContent=e.message==='code'?'הקוד לא תקין.':errText(e);btn.disabled=false;btn.textContent='הצטרף'}},
+  join:async(btn)=>{const er=$('#joinErr');er.textContent='';const fix=document.getElementById('pinFix');if(fix)fix.remove();const code=$('#joinCode').value;if(!dec(code)){er.textContent='הקוד לא נראה תקין. הוא מתחיל ב־KSF1 או ב־KSF2.';return}
+    btn.disabled=true;btn.textContent='מצטרף…';try{await connectJoin(code,$('#joinMerge').checked);toast('הצטרפת לחשבון המשותף');renderSync()}catch(e){const m=String(e&&e.message||e);er.textContent=m==='code'?'הקוד לא תקין.':errText(e);if(m==='pin'){const box=document.createElement('div');box.id='pinFix';box.className='btnrow';box.innerHTML='<button type="button" class="btn solid sm" data-act="copy-loader">העתק את קוד הטעינה</button>';er.after(box)}btn.disabled=false;btn.textContent='הצטרף'}},
   ss:()=>SS.start(),
   'push-on':async b=>{const er=$('#pErr');er.textContent='';b.disabled=true;b.textContent='מפעיל…';
     try{await PUSH.enable();renderSync();toast('ההתראות הופעלו במכשיר הזה')}
