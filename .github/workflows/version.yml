@@ -1,0 +1,45 @@
+name: Bump app version
+# אחרי כל שינוי בקבצי האפליקציה ב-main: מעלה את מספר הגרסה בכל המקומות,
+# כדי שכל המכשירים יקבלו את העדכון ואף אחד לא יישאר עם מטמון ישן.
+on:
+  push:
+    branches: [main]
+    paths:
+      - app.js
+      - app.css
+      - compat.js
+      - index.html
+      - manifest.webmanifest
+      - qrcode.js
+      - privacy.html
+      - '*.png'
+      - '*.svg'
+concurrency:
+  group: bump-version
+  cancel-in-progress: false
+permissions:
+  contents: write
+  pages: write
+jobs:
+  bump:
+    if: ${{ !contains(github.event.head_commit.message, '[skip bump]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Bump
+        id: b
+        run: echo "n=$(python3 tools/bump.py)" >> "$GITHUB_OUTPUT"
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add version.json index.html sw.js
+          git diff --cached --quiet && exit 0
+          git commit -m "גרסה ${{ steps.b.outputs.n }} [skip bump]"
+          git push
+      - name: Rebuild GitHub Pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds" || true

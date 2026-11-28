@@ -21,3 +21,6 @@
 - `qrcode.js`: QR Code Generator של Kazuhiko Arase, רישיון MIT.
 
 [מדיניות פרטיות](https://enoshc.github.io/kesef/privacy.html)
+
+## גרסאות
+אחרי כל שינוי בקבצי האפליקציה ב-`main`, ‏GitHub Action ‏(`version.yml`) מעלה לבד את מספר הגרסה ב-`version.json`, ב-`index.html` וב-`sw.js`. לא צריך לעדכן ידנית. כדי לעדכן בעבודה מקומית: `python3 tools/bump.py`.
