@@ -2078,10 +2078,11 @@ const LOCK={k:'kesef-lock',c:null,locked:false,hid:0,
   async enroll(){const c=await navigator.credentials.create({publicKey:{rp:{name:'הכסף שלי'},user:{id:crypto.getRandomValues(new Uint8Array(16)),name:'kesef-'+ui.dev,displayName:S.profile.name||'הכסף שלי'},challenge:crypto.getRandomValues(new Uint8Array(32)),pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'discouraged'},timeout:60000,attestation:'none'}});if(!c)throw new Error('cancel');return b64u(c.rawId)},
   async bio(){const a=await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:'public-key',id:fromB64u(this.c.cred)}],userVerification:'required',timeout:60000}});return !!a},
   n:0,
-  show(){if(/KesefIOS/.test(navigator.userAgent))return;if(!this.on()||this.locked)return;this.locked=true;const n=++this.n;$('#lock').hidden=false;document.body.classList.add('locked');$('#lockErr').textContent='';$('#lockPin').value='';$('#lockT').textContent=(S.profile.name||'הכסף שלי')+' נעול';$('#lockBio').hidden=true;if(!this.c.cred){$('#lock').classList.remove('is-face');return}this.tryBio()},
-  tryBio(){if(!this.locked||!this.c?.cred)return;const n=++this.n;$('#lock').classList.add('is-face');$('#lockBio').hidden=true;$('#lockErr').textContent='';
-    const fail=()=>{if(this.n!==n||!this.locked)return;$('#lock').classList.remove('is-face');$('#lockBio').hidden=false;$('#lockErr').textContent='נגיעה בכפתור פותחת עם Face ID. אפשר גם להקליד את הקוד.'};
-    this.bio().then(ok=>{if(this.n!==n||!this.locked)return;if(ok)this.hide();else fail()}).catch(fail)},
+  show(){if(/KesefIOS|KesefAndroid/.test(navigator.userAgent))return;if(!this.on()||this.locked)return;this.locked=true;$('#lock').hidden=false;document.body.classList.add('locked');$('#lockErr').textContent='';$('#lockPin').value='';$('#lockT').textContent=(S.profile.name||'הכסף שלי')+' נעול';$('#lockFace').textContent=this.name();$('#lockBio').hidden=true;if(!this.c.cred){$('#lock').classList.remove('is-face');return}this.tryBio()},
+  name(){const ua=navigator.userAgent||'';const ipad=/Macintosh/.test(ua)&&navigator.maxTouchPoints>1;if(/iPhone|iPad|iPod/.test(ua)||ipad)return 'Face ID';if(/Android/i.test(ua))return 'טביעת אצבע';return 'זיהוי'},
+  tryBio(){if(!this.locked||!this.c?.cred||this.busy)return;const n=++this.n;this.busy=true;$('#lock').classList.add('is-face');$('#lockBio').hidden=true;$('#lockErr').textContent='';$('#lockFace').textContent=this.name();const t0=performance.now();
+    const fail=()=>{this.busy=false;if(this.n!==n||!this.locked)return;if(performance.now()-t0<800){$('#lock').classList.add('is-face');return}$('#lock').classList.remove('is-face');$('#lockErr').textContent='הזיהוי לא הצליח. אפשר להקליד את הקוד.';$('#lockPin').focus()};
+    this.bio().then(ok=>{this.busy=false;if(this.n!==n||!this.locked)return;if(ok)this.hide();else fail()}).catch(()=>fail())},
   hide(){this.n++;this.locked=false;$('#lock').hidden=true;$('#lock').classList.remove('is-face');document.body.classList.remove('locked')}
 };
 LOCK.load();
@@ -2089,16 +2090,15 @@ $('#lockF').addEventListener('submit',async e=>{e.preventDefault();const v=$('#l
   const w=LOCK.wait();if(w){$('#lockErr').textContent=`יותר מדי ניסיונות. אפשר לנסות שוב בעוד ${w} שניות`;$('#lockPin').value='';return}
   if(await LOCK.check(v)){LOCK.hide();LOCK.c.bad=0;LOCK.c.until=0;LOCK.save()}
   else{const b=LOCK.c.bad=(LOCK.c.bad||0)+1;if(b>=5)LOCK.c.until=Date.now()+Math.min(900,30*2**(b-5))*1000;LOCK.save();const w2=LOCK.wait();$('#lockErr').textContent=w2?`קוד שגוי. אפשר לנסות שוב בעוד ${w2} שניות`:'קוד שגוי';$('#lockPin').value='';$('#lockPin').focus()}});
-$('#lockBio').addEventListener('click',()=>LOCK.tryBio());
-$('#lockIc').addEventListener('click',()=>{if(!$('#lock').classList.contains('is-face'))LOCK.tryBio()});
+$('#lock').addEventListener('click',e=>{if(!$('#lock').classList.contains('is-face')||e.target.closest('a,button,input,form'))return;LOCK.tryBio()});
 $('#lockForgot').addEventListener('click',async()=>{if(!(await ask('לאפס את המכשיר?',`הנעילה תבוטל וכל הנתונים יימחקו מהמכשיר הזה.${SY.on?' בגיליון המשותף לא יימחק כלום, ואפשר להצטרף שוב עם קוד הצטרפות.':' בלי גיבוי הם לא יחזרו.'}`,'מחק ואפס',true)))return;try{localStorage.clear();sessionStorage.clear()}catch{}try{indexedDB.deleteDatabase('kesef')}catch{}location.reload()});
 document.addEventListener('visibilitychange',()=>{if(!LOCK.on())return;if(document.visibilityState!=='visible'){LOCK.hid=Date.now();if(!(+LOCK.c.d))LOCK.show()}else if(!LOCK.locked&&Date.now()-LOCK.hid>(+LOCK.c.d||0)*60000)LOCK.show()});
-async function renderLockCard(){const el=$('#lockCard');if(!el)return;const bio=await LOCK.bioOk(),on=LOCK.on(),d=LOCK.c?+(LOCK.c.d||0):5;
+async function renderLockCard(){const el=$('#lockCard');if(!el)return;const bio=await LOCK.bioOk(),on=LOCK.on(),d=LOCK.c?+(LOCK.c.d||0):5,nm=LOCK.name();
   const delay=`<label class="lbl" for="lkD" style="display:block;margin-top:10px">לנעול</label><select class="field" id="lkD">${[[0,'מיד כשיוצאים מהאפליקציה'],[1,'אחרי דקה'],[5,'אחרי 5 דקות'],[15,'אחרי רבע שעה'],[60,'אחרי שעה'],[240,'אחרי 4 שעות']].map(([v,l])=>`<option value="${v}"${v===d?' selected':''}>${l}</option>`).join('')}</select>`;
-  el.innerHTML=`<p class="hint">מי שמחזיק את הטלפון לא יראה את הנתונים בלי ${bio?'Face ID, טביעת אצבע או ':''}קוד. ההגדרה רק למכשיר הזה. זו נעילת מסך: הנתונים עצמם שמורים במכשיר ובגיליון כרגיל.</p>
-${on?`<p class="okt" style="margin:0">הנעילה פעילה${LOCK.c.cred?', עם '+(PUSH.ios()?'Face ID':'זיהוי ביומטרי'):''}</p>${delay}<div class="btnrow"><button class="btn sm" data-act="lk-now">נעל עכשיו</button><button class="btn danger sm" data-act="lk-off">כבה נעילה</button></div>`
+  el.innerHTML=`<p class="hint">מי שמחזיק את הטלפון לא יראה את הנתונים בלי ${bio?nm+' או ':''}קוד. ההגדרה רק למכשיר הזה. זו נעילת מסך: הנתונים עצמם שמורים במכשיר ובגיליון כרגיל.</p>
+${on?`<p class="okt" style="margin:0">הנעילה פעילה${LOCK.c.cred?', עם '+nm:''}</p>${delay}<div class="btnrow"><button class="btn sm" data-act="lk-now">נעל עכשיו</button><button class="btn danger sm" data-act="lk-off">כבה נעילה</button></div>`
 :`<div class="row2"><label>קוד (4 עד 8 ספרות)<input class="field" id="lkP1" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"></label><label>שוב, לאימות<input class="field" id="lkP2" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"></label></div>
-${bio?'<label class="chk"><input type="checkbox" id="lkBio" checked>לפתוח גם עם Face ID או טביעת אצבע</label>':'<p class="hint" style="margin:8px 0 0">במכשיר או בדפדפן הזה אין זיהוי ביומטרי לאתרים, אז הנעילה תהיה עם קוד.</p>'}${delay}
+${bio?`<label class="chk"><input type="checkbox" id="lkBio" checked>לפתוח גם עם ${nm}</label>`:'<p class="hint" style="margin:8px 0 0">במכשיר או בדפדפן הזה אין זיהוי ביומטרי לאתרים, אז הנעילה תהיה עם קוד.</p>'}${delay}
 <p class="err" id="lkErr"></p><div class="btnrow"><button class="btn solid sm" data-act="lk-on">הפעל נעילה</button></div>`}`}
 Object.assign(ACT,{
   'lk-on':async b=>{const p1=$('#lkP1').value.trim(),p2=$('#lkP2').value.trim(),er=$('#lkErr');er.textContent='';
@@ -2138,24 +2138,32 @@ window.addEventListener('online',()=>{if(SY.on)Sync.run()});
 window.addEventListener('offline',()=>{if(SY.on)setSync('offline')});
 try{navigator.storage?.persist?.()}catch{}
 if('serviceWorker' in navigator&&location.protocol==='https:'){const hadSW=!!navigator.serviceWorker.controller;let swReload=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadSW&&!swReload){swReload=true;location.reload()}});navigator.serviceWorker.register('sw.js').then(r=>{r.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')r.update().catch(()=>{})})}).catch(()=>{})}
-/* ---------- install as an app (Android / desktop) ---------- */
-const INST={ev:null,
-  android(){return /Android/i.test(navigator.userAgent)},
-  inApp(){return /WhatsApp|FBAN|FBAV|Instagram|Line\/|Telegram|; wv\)/i.test(navigator.userAgent)},
+/* ---------- install: one button where the browser allows it ---------- */
+const INST={ev:window.__kesefInstall||null,
+  ua(){return navigator.userAgent||''},
+  ipad(){const ua=this.ua();return /iPad/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1)},
+  ios(){return /iPhone|iPod/.test(this.ua())||this.ipad()},
+  android(){return /Android/i.test(this.ua())},
+  samsung(){return /SamsungBrowser/i.test(this.ua())},
+  inApp(){return /WhatsApp|FBAN|FBAV|Instagram|Line\/|Telegram|; wv\)/i.test(this.ua())},
+  chrome(){return /Chrome\/|CriOS/.test(this.ua())&&!/EdgA\/|OPR\/|SamsungBrowser|; wv\)/.test(this.ua())},
   dismissed(){try{return +localStorage.getItem('kesef-inst-x')>Date.now()}catch{return false}},
+  chromeHref(){const back=encodeURIComponent(location.href);return `intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${back};end`},
   bar(html){let b=$('#instBar');if(!b){b=document.createElement('div');b.id='instBar';b.className='instbar';b.setAttribute('role','dialog');document.body.appendChild(b)}b.innerHTML=html+'<button class="instx" type="button" data-inst="x" aria-label="סגור">✕</button>';b.hidden=false},
   render(){if(PUSH.standalone()||this.dismissed())return this.hide();
-    if(this.ev)return this.bar('<span><b>להתקין את הכסף שלי?</b><small>נפתחת כמו אפליקציה, בלי שורת כתובת</small></span><button class="btn solid sm" type="button" data-inst="go">התקן</button>');
-    if(this.android()&&this.inApp())return this.bar(`<span><b>פתח בכרום כדי להתקין</b><small>מתוך וואטסאפ אי אפשר להתקין אפליקציה</small></span><a class="btn solid sm" href="intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end">פתח בכרום</a>`);
-    if(this.android())return this.bar('<span><b>להתקנה כאפליקציה</b><small>בתפריט ⋮ למעלה בוחרים <b>התקנת אפליקציה</b> (לא "קיצור דרך")</small></span>');
+    if(this.ev)return this.bar('<span><b>להתקין את הכסף שלי</b><small>אחר כך נפתחת מהאייקון, בלי שורת כתובת</small></span><button class="btn solid sm" type="button" data-inst="go">התקן</button>');
+    if(this.ios())return this.bar(`<span><b>להוסיף למסך הבית</b><small>לוחצים על השיתוף${this.ipad()?'':' למטה'}, ואז «הוסף למסך הבית»</small></span>`);
+    if(this.android()&&(this.inApp()||this.samsung()||!this.chrome()))return this.bar(`<span><b>התקנה בלחיצה</b><small>נפתח בכרום, ושם הכפתור מתקין לבד</small></span><a class="btn solid sm" href="${this.chromeHref()}">המשך</a>`);
+    if(this.android())return this.bar('<span><b>להתקין את הכסף שלי</b><small>בתפריט ⋮ למעלה: התקנת אפליקציה</small></span>');
     this.hide()},
   hide(){const b=$('#instBar');if(b)b.hidden=true}
 };
-window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();INST.ev=e;INST.render()});
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();INST.ev=e;window.__kesefInstall=e;INST.render()});
 window.addEventListener('appinstalled',()=>{INST.ev=null;INST.hide();toast('האפליקציה הותקנה. מעכשיו פותחים אותה מהאייקון')});
 document.addEventListener('click',async e=>{const a=e.target.closest('[data-inst]');if(!a)return;
-  if(a.dataset.inst==='x'){try{localStorage.setItem('kesef-inst-x',String(Date.now()+7*864e5))}catch{}INST.hide();return}
+  if(a.dataset.inst==='x'){try{localStorage.setItem('kesef-inst-x',String(Date.now()+14*864e5))}catch{}INST.hide();return}
   if(a.dataset.inst==='go'&&INST.ev){const ev=INST.ev;INST.ev=null;try{await ev.prompt();const r=await ev.userChoice;if(r?.outcome!=='accepted')INST.render()}catch{}INST.render()}});
-setTimeout(()=>INST.render(),2500);
+if(window.__kesefInstall)INST.ev=window.__kesefInstall;
+setTimeout(()=>INST.render(),400);
 window.__kesef={get S(){return S},get SY(){return SY},Sync};
 })();

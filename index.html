@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <script>
-(function(){var BUILD=50;if(location.protocol!=='https:')return;function go(){fetch('https://raw.githubusercontent.com/enoshc/kesef/main/version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){var b=j&&+j.build;if(!(b>BUILD))return;var key='kesef-up-'+b;var n=+(sessionStorage.getItem(key)||0);if(n>=2)return;sessionStorage.setItem(key,String(n+1));var done=function(){var u=new URL(location.href);u.searchParams.set('b',b);location.replace(u.pathname+u.search+u.hash)};if(!window.caches){done();return}caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))}).then(done,done)}).catch(function(){})}go();document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')go()})}());
+(function(){var BUILD=51;if(location.protocol!=='https:')return;function go(){fetch('https://raw.githubusercontent.com/enoshc/kesef/main/version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){var b=j&&+j.build;if(!(b>BUILD))return;var key='kesef-up-'+b;var n=+(sessionStorage.getItem(key)||0);if(n>=2)return;sessionStorage.setItem(key,String(n+1));var done=function(){var u=new URL(location.href);u.searchParams.set('b',b);location.replace(u.pathname+u.search+u.hash)};if(!window.caches){done();return}caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))}).then(done,done)}).catch(function(){})}go();document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')go()})}());
 </script>
+<script>window.__kesefInstall=null;window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__kesefInstall=e;});</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>הכסף שלי</title>
 <meta name="theme-color" content="#067a46">
@@ -18,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Rubik:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=27">
+<link rel="stylesheet" href="app.css?v=28">
 </head>
 <body>
 <a class="skip" href="#main">דילוג לתוכן</a>
@@ -397,15 +398,10 @@
       <p class="slabel">המכשיר</p>
       <details class="card ssec" id="s-siri"><summary><span><b>הוספה בקול עם סירי</b><small>"היי סירי, הוסף הוצאה"</small></span></summary><div class="ssb" data-sdyn="siri"></div></details>
       <details class="card ssec" id="s-widget"><summary><span><b>וידג׳ט למסך הבית</b><small>"נשארו לך" על מסך הבית</small></span></summary><div class="ssb" data-sdyn="widget"></div></details>
-      <details class="card ssec" id="s-lock"><summary><span><b>נעילה</b><small>Face ID או קוד</small></span></summary><div class="ssb" id="lockCard"></div></details>
+      <details class="card ssec" id="s-lock"><summary><span><b>נעילה</b><small>זיהוי או קוד</small></span></summary><div class="ssb" id="lockCard"></div></details>
       <details class="card ssec" id="s-inst"><summary><span><b>התקנה כאפליקציה</b><small>אייפון, אנדרואיד ומחשב</small></span></summary>
         <div class="ssb">
-        <ol class="steps">
-          <li><div><b>אייפון</b><p>פותחים את הכתובת ב־Safari, לוחצים על כפתור השיתוף ובוחרים "הוסף למסך הבית".</p></div></li>
-          <li><div><b>אנדרואיד</b><p>פותחים ב־Chrome, תפריט שלוש הנקודות, "התקן אפליקציה" או "הוסף למסך הבית".</p></div></li>
-          <li><div><b>מחשב</b><p>ב־Chrome או Edge, לוחצים על סמל ההתקנה בשורת הכתובת.</p></div></li>
-        </ol>
-        <p class="hint">פותחים תמיד מהאייקון. האפליקציה עובדת גם בלי אינטרנט, והנתונים לא נמחקים.</p>
+        <p class="hint">אם עדיין לא מותקנת, מופיע כפתור למטה. לוחצים עליו והטלפון או המחשב מסיימים את ההתקנה. באייפון אין כפתור כזה: לוחצים על השיתוף, ואז «הוסף למסך הבית».</p>
       </div>
       </details>
       <p class="slabel">מתקדם</p>
@@ -568,6 +564,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"><span id="tmsg"></span><button id="tundo">בטל</button></div>
 
-<script src="app.js?v=46"></script>
+<script src="app.js?v=47"></script>
 </body>
 </html>
