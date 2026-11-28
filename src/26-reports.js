@@ -1,5 +1,30 @@
 /* ---------- reports ---------- */
 function spendOf(m,cid){return cid?spent(m,cid):spendM(m)}
+function shiftDay(ymd,n){const [y,m,d]=ymd.split('-').map(Number);const dt=new Date(y,m-1,d+n);return `${dt.getFullYear()}-${p2(dt.getMonth()+1)}-${p2(dt.getDate())}`}
+function repBounds(){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(ui.repFrom||''))ui.repFrom=nowYm+'-01';
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(ui.repTo||''))ui.repTo=todayStr;
+  return ui.repFrom<=ui.repTo?[ui.repFrom,ui.repTo]:[ui.repTo,ui.repFrom];
+}
+function repPresets(){
+  const prev=shiftYm(nowYm,-1);
+  return {month:[nowYm+'-01',todayStr],prev:[prev+'-01',prev+'-'+p2(daysIn(prev))],d30:[shiftDay(todayStr,-29),todayStr],d90:[shiftDay(todayStr,-89),todayStr],year:[T0.getFullYear()+'-01-01',todayStr]};
+}
+function periodCard(){
+  const [a,b]=repBounds(),dd=d=>d.split('-').reverse().join('/'),days=Math.round((new Date(b)-new Date(a))/864e5)+1;
+  const by=new Map();let total=0,n=0;
+  TX().filter(t=>t.d>=a&&t.d<=b).forEach(t=>{const v=expA(t);if(!v)return;total+=v;n++;const c=cat(t.c),id=c?.id||'';const o=by.get(id)||{name:c?.name||'ללא קטגוריה',color:col(c),s:0};o.s+=v;by.set(id,o)});
+  const rows=[...by.values()].filter(r=>Math.abs(r.s)>=.5).sort((x,y)=>y.s-x.s);
+  const pre=repPresets(),on=k=>pre[k][0]===ui.repFrom&&pre[k][1]===ui.repTo;
+  return `<div class="card span2"><h2>סיכום הוצאות לתקופה</h2>
+<p class="hint">בוחרים מתאריך עד תאריך. זיכויים מקטינים את הסכום. חיסכון, השקעות והעברות בין חשבונות לא נכללים.</p>
+<div class="row2"><label>מתאריך<input class="field" id="repFrom" type="date" value="${esc(ui.repFrom)}"></label><label>עד תאריך<input class="field" id="repTo" type="date" value="${esc(ui.repTo)}"></label></div>
+<div class="seg" id="repQuick" style="margin-top:10px;flex-wrap:wrap">${[['month','החודש'],['prev','חודש קודם'],['d30','30 יום'],['d90','90 יום'],['year','השנה']].map(([k,l])=>`<button type="button" data-rep="${k}" aria-pressed="${on(k)}">${l}</button>`).join('')}</div>
+<p class="fcbig" style="margin-top:12px">${esc(fmt(total))}</p>
+<p class="hint">${n?`${n} תנועות · `:''}${esc(dd(a))} עד ${esc(dd(b))} · ${days} ימים${n&&days?` · בממוצע ${esc(fmt(total/days))} ליום`:''}</p>
+${rows.map(r=>`<div class="trow"><span><i class="sw" style="background:${r.color}"></i> ${esc(r.name)}</span><b>${esc(fmt(r.s))}</b></div>`).join('')||'<p class="hint" style="margin:0">אין הוצאות בתקופה הזו.</p>'}
+</div>`;
+}
 function renderReports(){
   const cur=ui.cur,prev=[1,2,3].map(k=>shiftYm(cur,-k)).filter(m=>inM(m).length),ly=shiftYm(cur,-12),hasLy=inM(ly).length>0,mn=MN[mIdx(cur)];
   const avg=(f)=>prev.length?prev.reduce((s,m)=>s+f(m),0)/prev.length:0;
@@ -21,6 +46,7 @@ function renderReports(){
   const dd=d=>d.split('-').reverse().join('/');
   const chg=(a,b)=>{const p=pc(a,b);return p===null||!b?'':`<span class="${p>0?'up':'down'}">${p>0?'+':''}${p}%</span>`};
   $('#repBody').innerHTML=`
+${periodCard()}
 <div class="card"><h2>תובנות על ${esc(mn)}</h2>${ins.length?`<ul class="ins">${ins.map(i=>`<li class="${i[0]}"><i>${i[1]}</i><span>${esc(i[2])}</span></li>`).join('')}</ul>`:'<p class="hint" style="margin:0">צריך לפחות חודש קודם עם נתונים כדי להשוות.</p>'}</div>
 <div class="card"><h2>12 חודשים</h2><div class="legend"><span><i class="sw" style="background:var(--inc)"></i>הכנסות</span><span><i class="sw" style="background:var(--ink)"></i>הוצאות</span></div>
 ${months.map(m=>{const i=tot(m,'inc'),e=spendOf(m),n=i-e;return `<div class="mrow2${m===cur?' cur':''}"><span>${MS[mIdx(m)]} ${m.slice(2,4)}</span><span class="bars"><b style="width:${(i/mx*100).toFixed(1)}%;background:var(--inc)"></b><b style="width:${(e/mx*100).toFixed(1)}%;background:var(--ink)"></b></span><span class="net" style="color:${n>=0?'var(--inc)':'var(--over)'}">${i||e?(n>0?'+':'')+esc(fmtK(n)):''}</span></div>`}).join('')}
@@ -35,5 +61,10 @@ ${tops.map(o=>`<div class="trow"><span>${esc(o.n.slice(0,40))}<small>${o.c} פע
 ${extraCards()}`;
   hydrate($('#repBody'));
 }
-$('#repBody').addEventListener('click',e=>{const a=e.target.closest('[data-tag]');if(a){ui.tagF=a.dataset.tag;ui.scope='all'}});
+$('#repBody').addEventListener('change',e=>{
+  if(e.target.id!=='repFrom'&&e.target.id!=='repTo')return;
+  const v=e.target.value;if(!/^\d{4}-\d{2}-\d{2}$/.test(v))return;
+  if(e.target.id==='repFrom')ui.repFrom=v;else ui.repTo=v;renderReports();
+});
+$('#repBody').addEventListener('click',e=>{const q=e.target.closest('[data-rep]');if(q){const p=repPresets()[q.dataset.rep];if(p){ui.repFrom=p[0];ui.repTo=p[1];renderReports()}return}const a=e.target.closest('[data-tag]');if(a){ui.tagF=a.dataset.tag;ui.scope='all'}});
 
