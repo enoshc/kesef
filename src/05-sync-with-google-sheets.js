@@ -152,7 +152,7 @@ const GCONNECT={
       const url=(dep.entryPoints||[]).map(p=>p.webApp&&p.webApp.url).find(Boolean);if(!url)throw new Error('noexec');
       if(btn)btn.textContent='נשאר לאשר לגוגל…';await this.finish(url);
       toast('הגיליון נוצר ומחובר');location.hash='#sync';renderSync();
-    }catch(e){if(e&&e.shown){if(btn){btn.disabled=false;btn.textContent='אישור גוגל ויצירת הגיליון'}return}if(er){const x=this.explain(e);if(x==='APIOFF')er.innerHTML='פעם אחת מדליקים שני מתגים, שומרים, וחוזרים לכאן. <a href="https://console.cloud.google.com/apis/library/sheets.googleapis.com?project=static-shine-516113-p8" target="_blank" rel="noopener">Google Sheets API</a> וגם <a href="https://console.cloud.google.com/apis/library/script.googleapis.com?project=static-shine-516113-p8" target="_blank" rel="noopener">Apps Script API</a>.';else if(x)er.textContent=x}if(btn){btn.disabled=false;btn.textContent='אישור גוגל ויצירת הגיליון'}}},
+    }catch(e){if(e&&e.shown){if(btn){btn.disabled=false;btn.textContent='אישור גוגל ויצירת הגיליון'}return}if(er){const x=this.explain(e);if(x==='APIOFF')er.innerHTML='גוגל צריכה אישור אחד, בלי מתגים באפליקציה. לוחצים על הקישור, ואז על הכפתור הכחול Enable. חוזרים לכאן ולוחצים שוב. <a href="https://console.cloud.google.com/flows/enableapi?apiid=sheets.googleapis.com,script.googleapis.com&project=static-shine-516113-p8" target="_blank" rel="noopener">הפעלת החיבור לגוגל</a>';else if(x)er.textContent=x}if(btn){btn.disabled=false;btn.textContent='אישור גוגל ויצירת הגיליון'}}},
   run(btn){const er=$('#gErr');if(er)er.textContent='';
     if(sessionStorage.getItem('kesef-gexec')){this.continueWith('',btn);return}
     if(this.touch()||!window.google?.accounts?.oauth2){this.redirect();return}
