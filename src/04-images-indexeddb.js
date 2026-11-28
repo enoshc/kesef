@@ -11,7 +11,6 @@ async function imgURL(k){
   if(!k)return null;if(URLS.has(k))return URLS.get(k);if(PEND.has(k))return PEND.get(k);
   const p=(async()=>{
     let v=null;try{v=await IDB.get('i:'+k)}catch{}
-    if(!v&&SY.on&&navigator.onLine){try{const r=await Sync.call({action:'getimg',id:k});if(r.ok&&r.b64){v={buf:b64ToBuf(r.b64),type:r.mime||'image/jpeg',up:true};IDB.put('i:'+k,v).catch(()=>{})}}catch{}}
     if(!v)return null;const u=URL.createObjectURL(new Blob([v.buf],{type:v.type||'image/jpeg'}));URLS.set(k,u);return u;
   })();
   PEND.set(k,p);const u=await p;PEND.delete(k);return u;

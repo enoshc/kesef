@@ -1,7 +1,6 @@
 /* ---------- events ---------- */
 const ACT={
   exp:()=>openTx({type:'exp'}),inc:()=>openTx({type:'inc'}),salary:openSal,
-  photo:()=>{$('#txFile').dataset.picking='1';openTx({type:'exp'});$('#txFile').click()},
   undo,
   fresh:async()=>{if(!(await ask('להתחיל טבלה ריקה?','נתוני הדוגמה יימחקו והקטגוריות יחזרו לברירת המחדל.','התחל מאפס')))return;pushHist();replaceAll(blank());toast('הטבלה ריקה ומוכנה',true)},
   'wipe-tx':async()=>{const ids=TX().map(t=>t.id);if(!ids.length){toast('אין תנועות למחוק');return}

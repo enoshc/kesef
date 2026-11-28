@@ -20,8 +20,7 @@ async function openTx({type='exp',id=null}={}){
   $('#txA').value=edit?edit.a:'';$('#txN').value=edit?edit.n:'';$('#txO').value=edit?.note||'';edTags=[...(edit?.tags||[])];drawTags();$('#txTagIn').value='';$('#tagList').innerHTML=allTags().map(g=>`<option value="${esc(g)}">`).join('');$('#txRec').checked=false;$('#txRecL').hidden=!!edit||txType==='ref';chipTouched=!!edit;$('#txD').value=edit?edit.d:defDate();$('#txErr').textContent='';
   txChips(edit?.c);$('#txAc').value=edit?acct(edit):(ui.lastAc||'');$('#txDel').hidden=!edit;setPic(null);
   show($('#dTx'));
-  if(edit?.img){const u=await imgURL(edit.img);if(u&&!pend.data&&!pend.removed)setPic(u)}
-  else if(!edit)setTimeout(()=>{if($('#dTx').open&&!$('#txFile').dataset.picking)$('#txA').focus();delete $('#txFile').dataset.picking},80);
+  if(!edit)setTimeout(()=>{if($('#dTx').open&&!$('#txFile').dataset.picking)$('#txA').focus();delete $('#txFile').dataset.picking},80);
 }
 $('#txSeg').addEventListener('click',e=>{const v=e.target.closest('button')?.dataset.v;if(!v)return;const keep=$('input[name=txc]:checked')?.value;setTxType(v);txChips(keep)});
 $('#txDir').addEventListener('click',e=>{const v=e.target.closest('button')?.dataset.v;if(v){txDir=v;setSeg($('#txDir'),v)}});

@@ -1,7 +1,7 @@
 /* ---------- mutations ---------- */
 function pushHist(){hist.push(JSON.stringify(S));if(hist.length>60)hist.shift()}
 function markDirty(id){if(SY.on&&!SY.ro&&!SY.dirty.includes(id))SY.dirty.push(id)}
-function markIDirty(id){if(SY.on&&!SY.idirty.includes(id))SY.idirty.push(id)}
+function markIDirty(id){if(!SY.on||SY.idirty.includes(id))return;const t=S.items.find(x=>x.id===id);if(t&&t.k==='pic')return;SY.idirty.push(id)}
 function change(fn,{tx=[],items=[],cfg=false,undo=true}={}){
   if(SY.on&&SY.ro){toast('החשבון הזה מחובר לצפייה בלבד. אפשר לראות הכול, אבל לא לשנות');render();return}
   if(undo)pushHist();

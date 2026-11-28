@@ -11,7 +11,7 @@ function load(){
   try{const u=JSON.parse(localStorage.getItem(LSU)||'null');if(u){if(u.mode==='list'||u.mode==='grid')ui.mode=u.mode;ui.me=String(u.me||'').slice(0,40);ui.dev=String(u.dev||'');ui.read=+u.read||0;if(u.ss)ui.ss={int:clamp(+u.ss.int||8,3,120),idle:clamp(+u.ss.idle||0,0,60),info:u.ss.info!==false};if(u.push&&typeof u.push==='object')ui.push={on:!!u.push.on,cov:+u.push.cov||0,prefs:{tx:u.push.prefs?.tx!==false,msg:u.push.prefs?.msg!==false,budget:u.push.prefs?.budget!==false,rec:u.push.prefs?.rec!==false,bank:u.push.prefs?.bank!==false}};if(u.bg)ui.bg={mode:['hero','app','off'].includes(u.bg.mode)?u.bg.mode:'hero',int:clamp(+u.bg.int||10,3,300)}}}catch{}
   if(!/^[a-z0-9]{8,}$/.test(ui.dev))ui.dev=rid(10);
   try{const ib=JSON.parse(localStorage.getItem('kesef-ib')||'null');if(ib&&isFinite(+ib.v))S.ib=normIb(ib)}catch{}
-  try{const bn=JSON.parse(localStorage.getItem('kesef-bn')||'null');if(bn&&isFinite(+bn.v))S.bn=normIb(bn)}catch{}
+  try{localStorage.removeItem('kesef-bn')}catch{}
 }
 let saveT=null,storageOk=true;
 function persist(){clearTimeout(saveT);saveT=setTimeout(persistNow,150)}
@@ -23,7 +23,8 @@ function persistNow(){
 window.addEventListener('pagehide',persistNow);
 
 const TX=()=>S.tx.filter(t=>!t.del);
-const ITEMS=k=>S.items.filter(i=>i.k===k&&!i.del).sort((a,b)=>a.ts-b.ts);
+/* תמונות האלבום נשמרות רק במכשיר שהעלה אותן ולא עוברות לגיליון. */
+const ITEMS=k=>S.items.filter(i=>i.k===k&&!i.del&&(k!=='pic'||i.dv===ui.dev)).sort((a,b)=>a.ts-b.ts);
 const unread=()=>ITEMS('msg').filter(m=>m.dv!==ui.dev&&m.ts>ui.read).length;
 const cat=id=>S.cats.find(c=>c.id===id);
 const col=c=>HEX.test(c?.color||'')?c.color:'#64748b';

@@ -1,0 +1,25 @@
+{
+  "timeZone": "Asia/Jerusalem",
+  "runtimeVersion": "V8",
+  "exceptionLogging": "STACKDRIVER",
+  "oauthScopes": [
+    "https://www.googleapis.com/auth/spreadsheets.currentonly",
+    "https://www.googleapis.com/auth/script.container.ui",
+    "https://www.googleapis.com/auth/script.scriptapp",
+    "https://www.googleapis.com/auth/script.send_mail",
+    "https://www.googleapis.com/auth/script.external_request"
+  ],
+  "urlFetchWhitelist": [
+    "https://raw.githubusercontent.com/enoshc/kesef/",
+    "https://*.push.apple.com/",
+    "https://fcm.googleapis.com/",
+    "https://*.push.services.mozilla.com/",
+    "https://*.notify.windows.com/",
+    "https://*.interactivebrokers.com/AccountManagement/",
+    "https://boi.org.il/PublicApi/"
+  ],
+  "webapp": {
+    "executeAs": "USER_DEPLOYING",
+    "access": "ANYONE_ANONYMOUS"
+  }
+}

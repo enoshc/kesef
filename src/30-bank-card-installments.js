@@ -33,7 +33,7 @@ function renderBank(){
   const byYm=new Map();inst.forEach(x=>{const o=byYm.get(x.ym)||[];o.push(x);byYm.set(x.ym,o)});
   const pf=(x,title,what,sec)=>x?`<div class="card"><h2>${title}</h2><p class="fcbig">${portPeek(portNum(x))}</p>${portShown()&&isFinite(x.pct)?`<p class="hint">${x.pct>0?'עלייה':x.pct<0?'ירידה':'בלי שינוי'} של ${esc(fmtPct(x.pct))} מול הדוח הקודם.</p>`:'<p class="hint">השווי מוסתר. לוחצים על הכוכביות כדי לראות.</p>'}<p class="hint">${what}${x.d?` · ${esc(dd(x.d))}`:''}. מתעדכן כל בוקר, לא בזמן אמת.</p>
 <p class="hint" style="margin:12px 0 0"><a href="#settings" data-sopen="${sec}">הגדרות החיבור</a></p></div>`:'';
-  b.innerHTML=`${pf(S.ib,'תיק אינטראקטיב','שווי סגירה','s-ib')}${pf(S.bn,'בינאנס','שווי בזמן המשיכה','s-bn')}
+  b.innerHTML=`${pf(S.ib,'תיק אינטראקטיב','שווי סגירה','s-ib')}
 <div class="card"><h2>יתרה בבנק</h2>
 ${now?`<p class="fcbig">${esc(fmt(now.v))}</p><p class="hint">יתרה מחושבת להיום: נקודת ההתחלה מ־${esc(ddm(ex.bal.d))} (${esc(fmt(ex.bal.v))}), ועוד ${now.n} תנועות בבנק וחיובי כרטיס שירדו מאז.${now.un?` ${now.un} תנועות שהוזנו ידנית בלי לציין מאיזה חשבון לא נכללו.`:''}</p>`:'<p class="hint">כדי לבדוק שלא חסרות או כפולות תנועות, הזן את היתרה שמופיעה עכשיו באפליקציית הבנק. בפעם הראשונה זו נקודת ההתחלה. ייבוא של קובץ עו"ש מ־Pepper קובע אותה לבד.</p>'}
 <label class="lbl" for="balIn">היתרה עכשיו באפליקציית הבנק</label>
@@ -92,31 +92,6 @@ ACT['ib-save']=async btn=>{
     }
     if(r.ib){S.ib=normIb(r.ib);try{localStorage.setItem('kesef-ib',JSON.stringify(S.ib))}catch{}}
     $('#ibTok').value='';toast(S.ib?'התיק עודכן. מעכשיו כל בוקר.':'החיבור נשמר');render();
-  }catch(e){er.textContent=errText(e)}
-  finally{btn.disabled=false}
-};
-function renderSetBn(){const el=$('#setBn');if(!el)return;const bn=S.bn;
-  el.innerHTML=`<p class="hint">בבינאנס: More, ואז API Management, Create API, System generated. שם: kesef. מסמנים רק Enable Reading. בלי מסחר, בלי משיכה, ובלי הגבלת IP. מעתיקים את ה-API Key ואת ה-Secret. הם לא נשמרים בטלפון.</p>
-${bn?`<p class="hint">עודכן לאחרונה: <b>${portPeek(portNum(bn))}</b>${bn.d?` · ${esc(dd(bn.d))}`:''}.</p>`:''}
-<label class="lbl" for="bnKey">API Key</label>
-<input class="field" id="bnKey" type="password" autocomplete="off" placeholder="המפתח">
-<label class="lbl" for="bnSec">Secret</label>
-<input class="field" id="bnSec" type="password" autocomplete="off" placeholder="הסוד, מוצג פעם אחת">
-<div class="btnrow"><button class="btn solid sm" data-act="bn-save">חבר ועדכן עכשיו</button></div>
-<p class="hint" id="bnErr" style="margin:8px 0 0"></p>`}
-ACT['bn-save']=async btn=>{
-  if(!SY.on){toast('קודם מחברים את הגיליון, בהגדרות');return}
-  const key=$('#bnKey').value.trim(),secret=$('#bnSec').value.trim(),er=$('#bnErr');
-  er.textContent='';btn.disabled=true;
-  try{
-    const r=await Sync.call({action:'bn',key,secret});
-    if(!r||!r.ok){
-      const m=r&&r.err;
-      er.textContent=m==='action'?'הסקריפט בגיליון ישן. במסך הסנכרון לוחצים «משוך עכשיו את הגרסה האחרונה».' :m==='bn_bad'?'צריך גם API Key וגם Secret.':(r&&r.msg)||'בינאנס לא החזירה שווי.';
-      return;
-    }
-    if(r.bn){S.bn=normIb(r.bn);try{localStorage.setItem('kesef-bn',JSON.stringify(S.bn))}catch{}}
-    $('#bnKey').value='';$('#bnSec').value='';toast(S.bn?'בינאנס עודכן. מעכשיו כל בוקר.':'החיבור נשמר');render();
   }catch(e){er.textContent=errText(e)}
   finally{btn.disabled=false}
 };

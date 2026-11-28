@@ -6,7 +6,8 @@
  * ואין צורך להעתיק ולפרסם מחדש בכל עדכון.
  *
  * חשוב לדעת: מי שיכול לשנות את הקובץ במאגר (enoshc/kesef) יכול להריץ קוד בחשבון
- * הגוגל שלכם, עם אותן הרשאות שנתתם לסקריפט (הגיליון, תיקיית הקבלות, שליחת מיילים).
+ * הגוגל שלכם, עם אותן הרשאות שנתתם לסקריפט (הגיליון הזה ושליחת מיילים, בלי Drive).
+ * את ההרשאות ואת האתרים שהסקריפט מורשה לפנות אליהם נועלים בקובץ appsscript.json (ראו README).
  * השתמשו בזה רק אם אתם סומכים על מי שמנהל את המאגר. אפשר לחזור בכל רגע לקוד המלא.
  */
 var KESEF_SRC = 'https://raw.githubusercontent.com/enoshc/kesef/main/apps-script.gs';
@@ -96,7 +97,6 @@ function kesefConnect() { var m = K_(); if (m.kesefConnect) return m.kesefConnec
 /** מריצים פעם אחת מהעורך (Run) כדי לאשר את כל ההרשאות שהסקריפט צריך. */
 function authorize() {
   SpreadsheetApp.getActive();
-  DriveApp.getRootFolder();
   MailApp.getRemainingDailyQuota();
   ScriptApp.getProjectTriggers();
   CacheService.getScriptCache();

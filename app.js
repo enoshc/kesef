@@ -111,7 +111,7 @@ function load(){
   try{const u=JSON.parse(localStorage.getItem(LSU)||'null');if(u){if(u.mode==='list'||u.mode==='grid')ui.mode=u.mode;ui.me=String(u.me||'').slice(0,40);ui.dev=String(u.dev||'');ui.read=+u.read||0;if(u.ss)ui.ss={int:clamp(+u.ss.int||8,3,120),idle:clamp(+u.ss.idle||0,0,60),info:u.ss.info!==false};if(u.push&&typeof u.push==='object')ui.push={on:!!u.push.on,cov:+u.push.cov||0,prefs:{tx:u.push.prefs?.tx!==false,msg:u.push.prefs?.msg!==false,budget:u.push.prefs?.budget!==false,rec:u.push.prefs?.rec!==false,bank:u.push.prefs?.bank!==false}};if(u.bg)ui.bg={mode:['hero','app','off'].includes(u.bg.mode)?u.bg.mode:'hero',int:clamp(+u.bg.int||10,3,300)}}}catch{}
   if(!/^[a-z0-9]{8,}$/.test(ui.dev))ui.dev=rid(10);
   try{const ib=JSON.parse(localStorage.getItem('kesef-ib')||'null');if(ib&&isFinite(+ib.v))S.ib=normIb(ib)}catch{}
-  try{const bn=JSON.parse(localStorage.getItem('kesef-bn')||'null');if(bn&&isFinite(+bn.v))S.bn=normIb(bn)}catch{}
+  try{localStorage.removeItem('kesef-bn')}catch{}
 }
 let saveT=null,storageOk=true;
 function persist(){clearTimeout(saveT);saveT=setTimeout(persistNow,150)}
@@ -123,7 +123,8 @@ function persistNow(){
 window.addEventListener('pagehide',persistNow);
 
 const TX=()=>S.tx.filter(t=>!t.del);
-const ITEMS=k=>S.items.filter(i=>i.k===k&&!i.del).sort((a,b)=>a.ts-b.ts);
+/* תמונות האלבום נשמרות רק במכשיר שהעלה אותן ולא עוברות לגיליון. */
+const ITEMS=k=>S.items.filter(i=>i.k===k&&!i.del&&(k!=='pic'||i.dv===ui.dev)).sort((a,b)=>a.ts-b.ts);
 const unread=()=>ITEMS('msg').filter(m=>m.dv!==ui.dev&&m.ts>ui.read).length;
 const cat=id=>S.cats.find(c=>c.id===id);
 const col=c=>HEX.test(c?.color||'')?c.color:'#64748b';
@@ -176,7 +177,7 @@ function crossMsg(before){for(const k in before){const [ym,id]=k.split('|');cons
 /* ---------- mutations ---------- */
 function pushHist(){hist.push(JSON.stringify(S));if(hist.length>60)hist.shift()}
 function markDirty(id){if(SY.on&&!SY.ro&&!SY.dirty.includes(id))SY.dirty.push(id)}
-function markIDirty(id){if(SY.on&&!SY.idirty.includes(id))SY.idirty.push(id)}
+function markIDirty(id){if(!SY.on||SY.idirty.includes(id))return;const t=S.items.find(x=>x.id===id);if(t&&t.k==='pic')return;SY.idirty.push(id)}
 function change(fn,{tx=[],items=[],cfg=false,undo=true}={}){
   if(SY.on&&SY.ro){toast('החשבון הזה מחובר לצפייה בלבד. אפשר לראות הכול, אבל לא לשנות');render();return}
   if(undo)pushHist();
@@ -219,7 +220,6 @@ async function imgURL(k){
   if(!k)return null;if(URLS.has(k))return URLS.get(k);if(PEND.has(k))return PEND.get(k);
   const p=(async()=>{
     let v=null;try{v=await IDB.get('i:'+k)}catch{}
-    if(!v&&SY.on&&navigator.onLine){try{const r=await Sync.call({action:'getimg',id:k});if(r.ok&&r.b64){v={buf:b64ToBuf(r.b64),type:r.mime||'image/jpeg',up:true};IDB.put('i:'+k,v).catch(()=>{})}}catch{}}
     if(!v)return null;const u=URL.createObjectURL(new Blob([v.buf],{type:v.type||'image/jpeg'}));URLS.set(k,u);return u;
   })();
   PEND.set(k,p);const u=await p;PEND.delete(k);return u;
@@ -254,14 +254,14 @@ const Sync={busy:false,again:false,timer:null,upBusy:false,
       const ids=[...new Set(SY.dirty)],sentU={};
       const tx=ids.map(id=>{const t=S.tx.find(x=>x.id===id);if(!t)return null;sentU[id]=t.u;return {id:t.id,d:t.d,t:t.t,a:t.a,c:t.c,cn:cat(t.c)?.name||'',n:t.n,note:t.note||'',tags:t.tags||[],x:t.x||{},img:t.img||'',u:t.u,del:t.del?1:0}}).filter(Boolean);
       const iids=[...new Set(SY.idirty)],sentI={};
-      const items=iids.map(id=>{const t=S.items.find(x=>x.id===id);if(!t)return null;sentI[id]=t.u;return {...t,del:t.del?1:0}}).filter(Boolean);
+      const items=iids.map(id=>{const t=S.items.find(x=>x.id===id);if(!t||t.k==='pic')return null;sentI[id]=t.u;return {...t,del:t.del?1:0}}).filter(Boolean);
       const cfgSent=SY.cfgDirty,su=S.su;
       const res=await this.call({action:'sync',dev:ui.dev,me:ui.me,since:full?0:SY.since,full,tx,items,cfg:cfgSent&&!SY.ro?{cats:S.cats,goal:Math.round(goalOf(nowYm))||G(),alertPct:AP(),budMode:budFix()?'fix':'pct',name:S.profile.name,rec:S.rec,rules:S.rules,weekly:S.weekly,ex:S.ex,u:S.su}:null});
       if(!res||!res.ok)throw new Error(res&&res.err||'server');
       SY.dirty=SY.dirty.filter(id=>{const t=S.tx.find(x=>x.id===id);return t&&t.u!==sentU[id]});
       if(cfgSent&&S.su===su)SY.cfgDirty=false;
       SY.sv=+res.v||2;SY.auto=!!res.auto;if(res.ro!==undefined)SY.ro=!!res.ro;document.body.classList.toggle('ro',!!SY.ro);
-      if(SY.sv>=3)SY.idirty=SY.idirty.filter(id=>{const t=S.items.find(x=>x.id===id);return t&&t.u!==sentI[id]});
+      if(SY.sv>=3)SY.idirty=SY.idirty.filter(id=>{const t=S.items.find(x=>x.id===id);return t&&t.k!=='pic'&&t.u!==sentI[id]});
       const changed=applyRemote(res,full)|runRec(true);
       S.tx=S.tx.filter(t=>!(t.del&&!SY.dirty.includes(t.id)));
       if(SY.sv>=3)S.items=S.items.filter(t=>!(t.del&&!SY.idirty.includes(t.id)));
@@ -272,16 +272,8 @@ const Sync={busy:false,again:false,timer:null,upBusy:false,
     this.busy=false;
     if(this.again||SY.dirty.length||SY.cfgDirty){this.again=false;if(SY.err==='')this.schedule(400)}
   },
-  async uploadImgs(){
-    if(!SY.on||this.upBusy)return;this.upBusy=true;
-    try{
-      const used=[...new Set(TX().map(t=>t.img).concat(ITEMS('pic').map(p=>p.img)).filter(Boolean))];
-      for(const k of used){let v=null;try{v=await IDB.get('i:'+k)}catch{}if(!v||v.up)continue;
-        const r=await this.call({action:'img',id:k,b64:bufToB64(v.buf),mime:v.type});
-        if(r&&r.ok){v.up=true;await IDB.put('i:'+k,v).catch(()=>{})}}
-    }catch{}
-    this.upBusy=false;
-  }
+  async uploadImgs(){}
+
 };
 function errText(e){
   const m=String(e&&e.message||e);
@@ -316,7 +308,6 @@ function applyRemote(res,full){
     S.su=+res.cfg.u;changed=true;
   }
   if(res.ib){const ib=normIb(res.ib);if(ib&&JSON.stringify(ib)!==JSON.stringify(S.ib||null)){S.ib=ib;try{localStorage.setItem('kesef-ib',JSON.stringify(ib))}catch{}changed=true}}
-  if(res.bn){const bn=normIb(res.bn);if(bn&&JSON.stringify(bn)!==JSON.stringify(S.bn||null)){S.bn=bn;try{localStorage.setItem('kesef-bn',JSON.stringify(bn))}catch{}changed=true}}
   (res.tx||[]).forEach(r=>{
     if(!r||!r.id)return;
     const i=S.tx.findIndex(x=>x.id===r.id),loc=S.tx[i];
@@ -333,7 +324,7 @@ function applyRemote(res,full){
   if(full&&Array.isArray(res.ids)){const set=new Set(res.ids.map(String));const n=S.tx.length;S.tx=S.tx.filter(t=>set.has(t.id)||SY.dirty.includes(t.id));if(S.tx.length!==n)changed=true}
   const fresh=[];
   (res.items||[]).forEach(r=>{
-    const o=normItem(r);if(!o)return;
+    const o=normItem(r);if(!o||o.k==='pic')return;
     const i=S.items.findIndex(x=>x.id===o.id),loc=S.items[i];
     if(loc&&SY.idirty.includes(o.id)&&(loc.u||0)>(o.u||0))return;
     if(o.del){if(i>=0){S.items.splice(i,1);changed=true}return}
@@ -341,7 +332,7 @@ function applyRemote(res,full){
     if(!loc&&o.k==='msg'&&o.dv!==ui.dev&&o.ts>ui.read)fresh.push(o);
     if(i>=0)S.items[i]=o;else S.items.push(o);changed=true;
   });
-  if(full&&Array.isArray(res.itemIds)){const set=new Set(res.itemIds.map(String));const n=S.items.length;S.items=S.items.filter(t=>set.has(t.id)||SY.idirty.includes(t.id));if(S.items.length!==n)changed=true}
+  if(full&&Array.isArray(res.itemIds)){const set=new Set(res.itemIds.map(String));const n=S.items.length;S.items=S.items.filter(t=>t.k==='pic'||set.has(t.id)||SY.idirty.includes(t.id));if(S.items.length!==n)changed=true}
   if(fresh.length&&ui.view!=='msgs'){const m=fresh[fresh.length-1];toast(`הודעה חדשה${m.by?' מ'+m.by:''}: ${m.text.slice(0,60)}`)}
   return changed;
 }
@@ -388,7 +379,7 @@ const GCONNECT={
       let pid=sessionStorage.getItem('kesef-gpid');
       if(!pid){const proj=await this.api(tok,'https://script.googleapis.com/v1/projects',{title:'הכסף שלי',parentId:sid});pid=proj.scriptId;sessionStorage.setItem('kesef-gpid',pid)}
       const code=await (await fetch('apps-script.gs',{cache:'no-store'})).text();
-      const manifest={timeZone:'Asia/Jerusalem',exceptionLogging:'STACKDRIVER',runtimeVersion:'V8',oauthScopes:['https://www.googleapis.com/auth/spreadsheets.currentonly','https://www.googleapis.com/auth/drive','https://www.googleapis.com/auth/script.scriptapp','https://www.googleapis.com/auth/script.external_request','https://www.googleapis.com/auth/script.send_mail','https://www.googleapis.com/auth/userinfo.email'],webapp:{executeAs:'USER_DEPLOYING',access:'ANYONE_ANONYMOUS'}};
+      const manifest={"timeZone":"Asia/Jerusalem","runtimeVersion":"V8","exceptionLogging":"STACKDRIVER","oauthScopes":["https://www.googleapis.com/auth/spreadsheets.currentonly","https://www.googleapis.com/auth/script.container.ui","https://www.googleapis.com/auth/script.scriptapp","https://www.googleapis.com/auth/script.send_mail","https://www.googleapis.com/auth/script.external_request"],"urlFetchWhitelist":["https://raw.githubusercontent.com/enoshc/kesef/","https://*.push.apple.com/","https://fcm.googleapis.com/","https://*.push.services.mozilla.com/","https://*.notify.windows.com/","https://*.interactivebrokers.com/AccountManagement/","https://boi.org.il/PublicApi/"],"webapp":{"executeAs":"USER_DEPLOYING","access":"ANYONE_ANONYMOUS"}};
       await this.api(tok,'https://script.googleapis.com/v1/projects/'+pid+'/content',{files:[{name:'appsscript',type:'JSON',source:JSON.stringify(manifest)},{name:'Code',type:'SERVER_JS',source:code}]},'PUT');
       const ver=await this.api(tok,'https://script.googleapis.com/v1/projects/'+pid+'/versions',{description:'kesef'});
       const dep=await this.api(tok,'https://script.googleapis.com/v1/projects/'+pid+'/deployments',{versionNumber:ver.versionNumber,manifestFileName:'appsscript',description:'הכסף שלי'});
@@ -422,7 +413,7 @@ async function connectJoin(code,merge){
 async function startSync(url,key,merge,sheet,v,ro=false){
   if(sample){S=blank();sample=false}
   SY={on:true,url,key,since:0,dirty:[],idirty:[],cfgDirty:false,last:0,err:'',sheet:sheet||'',sv:+v||2,ro:!!ro,auto:false};
-  if(merge){S.tx=S.tx.filter(t=>!t.del);S.tx.forEach(t=>{t.u=t.u||Date.now();SY.dirty.push(t.id)});S.items=S.items.filter(t=>!t.del);S.items.forEach(t=>{t.u=t.u||Date.now();SY.idirty.push(t.id)});S.su=Date.now();SY.cfgDirty=true}
+  if(merge){S.tx=S.tx.filter(t=>!t.del);S.tx.forEach(t=>{t.u=t.u||Date.now();SY.dirty.push(t.id)});S.items=S.items.filter(t=>!t.del);S.items.forEach(t=>{t.u=t.u||Date.now();if(t.k!=='pic')SY.idirty.push(t.id)});S.su=Date.now();SY.cfgDirty=true}
   else{S.tx=[];S.items=[];S.su=0}
   if(merge){const used=[...new Set(TX().map(t=>t.img).concat(ITEMS('pic').map(p=>p.img)).filter(Boolean))];
     for(const k of used){try{const x=await IDB.get('i:'+k);if(x&&x.up){x.up=false;await IDB.put('i:'+k,x)}}catch{}}}
@@ -627,7 +618,7 @@ function txBadges(t){const x=t.x||{},k=kd(t),b=[];if(x.rv)b.push('<span class="b
 function amtHtml(t){const k=kd(t);if(k==='int')return `<span class="ta int">${t.t==='inc'?'⇠':'⇢'} ${fmt(t.a)}</span>`;if(isRef(t))return `<span class="ta ref">+${fmt(t.a)}</span>`;const inc=incA(t)>0;return `<span class="ta${inc?' inc':''}">${inc?'+':''}${fmt(t.a)}</span>`}
 function txRow(t,withDate){const c=cat(t.c);
   const sub=(c?.name||'ללא קטגוריה')+(withDate?', '+t.d.slice(8)+'/'+t.d.slice(5,7):'');
-  return `<button class="txr" data-open="${esc(t.id)}"><span class="tav" style="--c:${col(c)}">${esc((c?.name||'?').slice(0,1))}${t.img?`<img data-img="${esc(t.img)}" alt="">`:''}</span><span class="tm"><b>${esc(t.n||c?.name||'ללא תיאור')}</b><small>${esc(sub)}${txBadges(t)}</small>${t.note?`<small class="tnote"><svg class="ic"><use href="#i-note"/></svg>${esc(t.note)}</small>`:''}${t.tags?.length?`<small class="tglist">${t.tags.map(g=>`<span class="tg">#${esc(g)}</span>`).join('')}</small>`:''}</span>${amtHtml(t)}</button>`}
+  return `<button class="txr" data-open="${esc(t.id)}"><span class="tav" style="--c:${col(c)}">${esc((c?.name||'?').slice(0,1))}</span><span class="tm"><b>${esc(t.n||c?.name||'ללא תיאור')}</b><small>${esc(sub)}${txBadges(t)}</small>${t.note?`<small class="tnote"><svg class="ic"><use href="#i-note"/></svg>${esc(t.note)}</small>`:''}${t.tags?.length?`<small class="tglist">${t.tags.map(g=>`<span class="tg">#${esc(g)}</span>`).join('')}</small>`:''}</span>${amtHtml(t)}</button>`}
 function catOpts(sel){const o=c=>`<option value="${esc(c.id)}"${c.id===sel?' selected':''}>${esc(c.name)}</option>`,it=ints();return `<optgroup label="הוצאות">${exps().map(o).join('')}</optgroup><optgroup label="הכנסות">${incs().map(o).join('')}</optgroup>${it.length?`<optgroup label="העברות בין החשבונות שלך">${it.map(o).join('')}</optgroup>`:''}`}
 const TF={exp:t=>(kd(t)==='exp'||kd(t)==='sav')&&t.t==='exp',inc:t=>kd(t)==='inc',ref:isRef,int:t=>kd(t)==='int',rv:t=>!!t.x?.rv,sp:t=>!!(t.x?.sp?.length||t.x?.lk)};
 const TFL={all:'הכול',exp:'הוצאות',inc:'הכנסות',ref:'זיכויים',int:'העברות פנימיות',rv:'לבדיקה',sp:'חלוקה עם חברים'};
@@ -662,7 +653,7 @@ function renderTx(){
 <td class="ct" style="border-inline-start-color:${col(c)}"><select data-f="c" aria-label="קטגוריה">${catOpts(t.c)}</select></td>
 <td class="amt ${incA(t)>0?'inc':isRef(t)?'ref':kd(t)==='int'?'int':''}"><input type="number" inputmode="decimal" min="0" step="0.01" data-f="a" value="${+t.a||0}" aria-label="סכום"></td>
 <td class="nto"><input data-f="note" value="${esc(t.note||'')}" maxlength="500" placeholder="הערה" aria-label="הערה"></td>
-<td class="x px"><button class="mini" data-open="${esc(t.id)}" aria-label="פרטים ותמונה">${t.img?`<img data-img="${esc(t.img)}" alt="">`:'<svg class="ic"><use href="#i-cam"/></svg>'}</button></td>
+<td class="x px"><button class="mini" data-open="${esc(t.id)}" aria-label="פרטים"><svg class="ic"><use href="#i-note"/></svg></button></td>
 <td class="x"><button data-del aria-label="מחק שורה"><svg class="ic"><use href="#i-x"/></svg></button></td></tr>`}).join(''):`<tr><td colspan="7" class="empty">${TX().length?'אין תנועות שמתאימות לסינון.':'עוד אין תנועות.'}</td></tr>`;
   hydrate($('#tb'));
 }
@@ -1123,8 +1114,7 @@ async function openTx({type='exp',id=null}={}){
   $('#txA').value=edit?edit.a:'';$('#txN').value=edit?edit.n:'';$('#txO').value=edit?.note||'';edTags=[...(edit?.tags||[])];drawTags();$('#txTagIn').value='';$('#tagList').innerHTML=allTags().map(g=>`<option value="${esc(g)}">`).join('');$('#txRec').checked=false;$('#txRecL').hidden=!!edit||txType==='ref';chipTouched=!!edit;$('#txD').value=edit?edit.d:defDate();$('#txErr').textContent='';
   txChips(edit?.c);$('#txAc').value=edit?acct(edit):(ui.lastAc||'');$('#txDel').hidden=!edit;setPic(null);
   show($('#dTx'));
-  if(edit?.img){const u=await imgURL(edit.img);if(u&&!pend.data&&!pend.removed)setPic(u)}
-  else if(!edit)setTimeout(()=>{if($('#dTx').open&&!$('#txFile').dataset.picking)$('#txA').focus();delete $('#txFile').dataset.picking},80);
+  if(!edit)setTimeout(()=>{if($('#dTx').open&&!$('#txFile').dataset.picking)$('#txA').focus();delete $('#txFile').dataset.picking},80);
 }
 $('#txSeg').addEventListener('click',e=>{const v=e.target.closest('button')?.dataset.v;if(!v)return;const keep=$('input[name=txc]:checked')?.value;setTxType(v);txChips(keep)});
 $('#txDir').addEventListener('click',e=>{const v=e.target.closest('button')?.dataset.v;if(v){txDir=v;setSeg($('#txDir'),v)}});
@@ -1201,7 +1191,6 @@ $('#salF').addEventListener('submit',e=>{e.preventDefault();
 /* ---------- events ---------- */
 const ACT={
   exp:()=>openTx({type:'exp'}),inc:()=>openTx({type:'inc'}),salary:openSal,
-  photo:()=>{$('#txFile').dataset.picking='1';openTx({type:'exp'});$('#txFile').click()},
   undo,
   fresh:async()=>{if(!(await ask('להתחיל טבלה ריקה?','נתוני הדוגמה יימחקו והקטגוריות יחזרו לברירת המחדל.','התחל מאפס')))return;pushHist();replaceAll(blank());toast('הטבלה ריקה ומוכנה',true)},
   'wipe-tx':async()=>{const ids=TX().map(t=>t.id);if(!ids.length){toast('אין תנועות למחוק');return}
@@ -1436,7 +1425,7 @@ let picId=null;
 $('#agrid').addEventListener('click',async e=>{const b=e.target.closest('[data-pic]');if(!b)return;const p=S.items.find(x=>x.id===b.dataset.pic);if(!p)return;picId=p.id;
   $('#picCap').value=p.text||'';$('#picBy').textContent=`${p.by?p.by+', ':''}${new Date(p.ts).toLocaleDateString('he-IL')}`;$('#picImg').removeAttribute('src');show($('#dPic'));const u=await imgURL(p.img);if(u)$('#picImg').src=u});
 $('#picSave').addEventListener('click',()=>{const id=picId,v=$('#picCap').value.trim().slice(0,200);change(()=>{const p=S.items.find(x=>x.id===id);if(p)p.text=v},{items:[id]});hide($('#dPic'));toast('הכיתוב נשמר')});
-$('#picDel').addEventListener('click',async()=>{const id=picId;if(!(await ask('למחוק את התמונה?',SY.on?'התמונה תימחק גם אצל כל מי שמחובר לחשבון.':'התמונה תימחק מהמכשיר.','מחק',true)))return;hide($('#dPic'));change(()=>removeItem(id),{items:[id]});toast('התמונה נמחקה',true)});
+$('#picDel').addEventListener('click',async()=>{const id=picId;if(!(await ask('למחוק את התמונה?','התמונה תימחק מהמכשיר.','מחק',true)))return;hide($('#dPic'));change(()=>removeItem(id),{items:[id]});toast('התמונה נמחקה',true)});
 $('#ssInt').addEventListener('change',e=>{ui.ss.int=clamp(+e.target.value||8,3,120);persist()});
 $('#ssIdle').addEventListener('change',e=>{ui.ss.idle=clamp(+e.target.value||0,0,60);persist();resetIdle();if(ui.ss.idle)toast(`שומר המסך יופעל אחרי ${ui.ss.idle===1?'דקה':ui.ss.idle+' דקות'} בלי נגיעה`)});
 $('#ssInfo').addEventListener('change',e=>{ui.ss.info=e.target.checked;persist()});
@@ -1969,7 +1958,7 @@ function renderBank(){
   const byYm=new Map();inst.forEach(x=>{const o=byYm.get(x.ym)||[];o.push(x);byYm.set(x.ym,o)});
   const pf=(x,title,what,sec)=>x?`<div class="card"><h2>${title}</h2><p class="fcbig">${portPeek(portNum(x))}</p>${portShown()&&isFinite(x.pct)?`<p class="hint">${x.pct>0?'עלייה':x.pct<0?'ירידה':'בלי שינוי'} של ${esc(fmtPct(x.pct))} מול הדוח הקודם.</p>`:'<p class="hint">השווי מוסתר. לוחצים על הכוכביות כדי לראות.</p>'}<p class="hint">${what}${x.d?` · ${esc(dd(x.d))}`:''}. מתעדכן כל בוקר, לא בזמן אמת.</p>
 <p class="hint" style="margin:12px 0 0"><a href="#settings" data-sopen="${sec}">הגדרות החיבור</a></p></div>`:'';
-  b.innerHTML=`${pf(S.ib,'תיק אינטראקטיב','שווי סגירה','s-ib')}${pf(S.bn,'בינאנס','שווי בזמן המשיכה','s-bn')}
+  b.innerHTML=`${pf(S.ib,'תיק אינטראקטיב','שווי סגירה','s-ib')}
 <div class="card"><h2>יתרה בבנק</h2>
 ${now?`<p class="fcbig">${esc(fmt(now.v))}</p><p class="hint">יתרה מחושבת להיום: נקודת ההתחלה מ־${esc(ddm(ex.bal.d))} (${esc(fmt(ex.bal.v))}), ועוד ${now.n} תנועות בבנק וחיובי כרטיס שירדו מאז.${now.un?` ${now.un} תנועות שהוזנו ידנית בלי לציין מאיזה חשבון לא נכללו.`:''}</p>`:'<p class="hint">כדי לבדוק שלא חסרות או כפולות תנועות, הזן את היתרה שמופיעה עכשיו באפליקציית הבנק. בפעם הראשונה זו נקודת ההתחלה. ייבוא של קובץ עו"ש מ־Pepper קובע אותה לבד.</p>'}
 <label class="lbl" for="balIn">היתרה עכשיו באפליקציית הבנק</label>
@@ -2028,31 +2017,6 @@ ACT['ib-save']=async btn=>{
     }
     if(r.ib){S.ib=normIb(r.ib);try{localStorage.setItem('kesef-ib',JSON.stringify(S.ib))}catch{}}
     $('#ibTok').value='';toast(S.ib?'התיק עודכן. מעכשיו כל בוקר.':'החיבור נשמר');render();
-  }catch(e){er.textContent=errText(e)}
-  finally{btn.disabled=false}
-};
-function renderSetBn(){const el=$('#setBn');if(!el)return;const bn=S.bn;
-  el.innerHTML=`<p class="hint">בבינאנס: More, ואז API Management, Create API, System generated. שם: kesef. מסמנים רק Enable Reading. בלי מסחר, בלי משיכה, ובלי הגבלת IP. מעתיקים את ה-API Key ואת ה-Secret. הם לא נשמרים בטלפון.</p>
-${bn?`<p class="hint">עודכן לאחרונה: <b>${portPeek(portNum(bn))}</b>${bn.d?` · ${esc(dd(bn.d))}`:''}.</p>`:''}
-<label class="lbl" for="bnKey">API Key</label>
-<input class="field" id="bnKey" type="password" autocomplete="off" placeholder="המפתח">
-<label class="lbl" for="bnSec">Secret</label>
-<input class="field" id="bnSec" type="password" autocomplete="off" placeholder="הסוד, מוצג פעם אחת">
-<div class="btnrow"><button class="btn solid sm" data-act="bn-save">חבר ועדכן עכשיו</button></div>
-<p class="hint" id="bnErr" style="margin:8px 0 0"></p>`}
-ACT['bn-save']=async btn=>{
-  if(!SY.on){toast('קודם מחברים את הגיליון, בהגדרות');return}
-  const key=$('#bnKey').value.trim(),secret=$('#bnSec').value.trim(),er=$('#bnErr');
-  er.textContent='';btn.disabled=true;
-  try{
-    const r=await Sync.call({action:'bn',key,secret});
-    if(!r||!r.ok){
-      const m=r&&r.err;
-      er.textContent=m==='action'?'הסקריפט בגיליון ישן. במסך הסנכרון לוחצים «משוך עכשיו את הגרסה האחרונה».' :m==='bn_bad'?'צריך גם API Key וגם Secret.':(r&&r.msg)||'בינאנס לא החזירה שווי.';
-      return;
-    }
-    if(r.bn){S.bn=normIb(r.bn);try{localStorage.setItem('kesef-bn',JSON.stringify(S.bn))}catch{}}
-    $('#bnKey').value='';$('#bnSec').value='';toast(S.bn?'בינאנס עודכן. מעכשיו כל בוקר.':'החיבור נשמר');render();
   }catch(e){er.textContent=errText(e)}
   finally{btn.disabled=false}
 };
@@ -2229,7 +2193,7 @@ function renderSetDyn(){const keep={},ae=document.activeElement,aid=ae?.id;['wEm
   const F={push:pushCard,mail:weeklyCard,auto:autoCard,siri:siriCard,widget:widgetCard};
   $$('[data-sdyn]').forEach(el=>{el.innerHTML=!SY.on?NOSYNC:SY.ro?'<p class="hint" style="margin:0">לא זמין בחשבון לצפייה בלבד.</p>':cardBody(F[el.dataset.sdyn]())});
   Object.keys(keep).forEach(id=>{const el=$('#'+id);if(el){if(el.type==='checkbox')el.checked=keep[id];else el.value=keep[id]}});if(aid)$('#'+aid)?.focus({preventScroll:true})}
-function renderSettings(){$('#pName').value=S.profile.name;$('#pMe').value=ui.me;renderBudget();renderSetBank();renderSetIb();renderSetBn();renderLockCard();renderSetDyn()}
+function renderSettings(){$('#pName').value=S.profile.name;$('#pMe').value=ui.me;renderBudget();renderSetBank();renderSetIb();renderLockCard();renderSetDyn()}
 
 /* ---------- app lock: Face ID / Touch ID + code, per device ---------- */
 const LOCK={k:'kesef-lock',c:null,locked:false,hid:0,

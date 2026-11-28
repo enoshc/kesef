@@ -16,14 +16,14 @@ const Sync={busy:false,again:false,timer:null,upBusy:false,
       const ids=[...new Set(SY.dirty)],sentU={};
       const tx=ids.map(id=>{const t=S.tx.find(x=>x.id===id);if(!t)return null;sentU[id]=t.u;return {id:t.id,d:t.d,t:t.t,a:t.a,c:t.c,cn:cat(t.c)?.name||'',n:t.n,note:t.note||'',tags:t.tags||[],x:t.x||{},img:t.img||'',u:t.u,del:t.del?1:0}}).filter(Boolean);
       const iids=[...new Set(SY.idirty)],sentI={};
-      const items=iids.map(id=>{const t=S.items.find(x=>x.id===id);if(!t)return null;sentI[id]=t.u;return {...t,del:t.del?1:0}}).filter(Boolean);
+      const items=iids.map(id=>{const t=S.items.find(x=>x.id===id);if(!t||t.k==='pic')return null;sentI[id]=t.u;return {...t,del:t.del?1:0}}).filter(Boolean);
       const cfgSent=SY.cfgDirty,su=S.su;
       const res=await this.call({action:'sync',dev:ui.dev,me:ui.me,since:full?0:SY.since,full,tx,items,cfg:cfgSent&&!SY.ro?{cats:S.cats,goal:Math.round(goalOf(nowYm))||G(),alertPct:AP(),budMode:budFix()?'fix':'pct',name:S.profile.name,rec:S.rec,rules:S.rules,weekly:S.weekly,ex:S.ex,u:S.su}:null});
       if(!res||!res.ok)throw new Error(res&&res.err||'server');
       SY.dirty=SY.dirty.filter(id=>{const t=S.tx.find(x=>x.id===id);return t&&t.u!==sentU[id]});
       if(cfgSent&&S.su===su)SY.cfgDirty=false;
       SY.sv=+res.v||2;SY.auto=!!res.auto;if(res.ro!==undefined)SY.ro=!!res.ro;document.body.classList.toggle('ro',!!SY.ro);
-      if(SY.sv>=3)SY.idirty=SY.idirty.filter(id=>{const t=S.items.find(x=>x.id===id);return t&&t.u!==sentI[id]});
+      if(SY.sv>=3)SY.idirty=SY.idirty.filter(id=>{const t=S.items.find(x=>x.id===id);return t&&t.k!=='pic'&&t.u!==sentI[id]});
       const changed=applyRemote(res,full)|runRec(true);
       S.tx=S.tx.filter(t=>!(t.del&&!SY.dirty.includes(t.id)));
       if(SY.sv>=3)S.items=S.items.filter(t=>!(t.del&&!SY.idirty.includes(t.id)));
@@ -34,16 +34,8 @@ const Sync={busy:false,again:false,timer:null,upBusy:false,
     this.busy=false;
     if(this.again||SY.dirty.length||SY.cfgDirty){this.again=false;if(SY.err==='')this.schedule(400)}
   },
-  async uploadImgs(){
-    if(!SY.on||this.upBusy)return;this.upBusy=true;
-    try{
-      const used=[...new Set(TX().map(t=>t.img).concat(ITEMS('pic').map(p=>p.img)).filter(Boolean))];
-      for(const k of used){let v=null;try{v=await IDB.get('i:'+k)}catch{}if(!v||v.up)continue;
-        const r=await this.call({action:'img',id:k,b64:bufToB64(v.buf),mime:v.type});
-        if(r&&r.ok){v.up=true;await IDB.put('i:'+k,v).catch(()=>{})}}
-    }catch{}
-    this.upBusy=false;
-  }
+  async uploadImgs(){}
+
 };
 function errText(e){
   const m=String(e&&e.message||e);
@@ -78,7 +70,6 @@ function applyRemote(res,full){
     S.su=+res.cfg.u;changed=true;
   }
   if(res.ib){const ib=normIb(res.ib);if(ib&&JSON.stringify(ib)!==JSON.stringify(S.ib||null)){S.ib=ib;try{localStorage.setItem('kesef-ib',JSON.stringify(ib))}catch{}changed=true}}
-  if(res.bn){const bn=normIb(res.bn);if(bn&&JSON.stringify(bn)!==JSON.stringify(S.bn||null)){S.bn=bn;try{localStorage.setItem('kesef-bn',JSON.stringify(bn))}catch{}changed=true}}
   (res.tx||[]).forEach(r=>{
     if(!r||!r.id)return;
     const i=S.tx.findIndex(x=>x.id===r.id),loc=S.tx[i];
@@ -95,7 +86,7 @@ function applyRemote(res,full){
   if(full&&Array.isArray(res.ids)){const set=new Set(res.ids.map(String));const n=S.tx.length;S.tx=S.tx.filter(t=>set.has(t.id)||SY.dirty.includes(t.id));if(S.tx.length!==n)changed=true}
   const fresh=[];
   (res.items||[]).forEach(r=>{
-    const o=normItem(r);if(!o)return;
+    const o=normItem(r);if(!o||o.k==='pic')return;
     const i=S.items.findIndex(x=>x.id===o.id),loc=S.items[i];
     if(loc&&SY.idirty.includes(o.id)&&(loc.u||0)>(o.u||0))return;
     if(o.del){if(i>=0){S.items.splice(i,1);changed=true}return}
@@ -103,7 +94,7 @@ function applyRemote(res,full){
     if(!loc&&o.k==='msg'&&o.dv!==ui.dev&&o.ts>ui.read)fresh.push(o);
     if(i>=0)S.items[i]=o;else S.items.push(o);changed=true;
   });
-  if(full&&Array.isArray(res.itemIds)){const set=new Set(res.itemIds.map(String));const n=S.items.length;S.items=S.items.filter(t=>set.has(t.id)||SY.idirty.includes(t.id));if(S.items.length!==n)changed=true}
+  if(full&&Array.isArray(res.itemIds)){const set=new Set(res.itemIds.map(String));const n=S.items.length;S.items=S.items.filter(t=>t.k==='pic'||set.has(t.id)||SY.idirty.includes(t.id));if(S.items.length!==n)changed=true}
   if(fresh.length&&ui.view!=='msgs'){const m=fresh[fresh.length-1];toast(`הודעה חדשה${m.by?' מ'+m.by:''}: ${m.text.slice(0,60)}`)}
   return changed;
 }
@@ -150,7 +141,7 @@ const GCONNECT={
       let pid=sessionStorage.getItem('kesef-gpid');
       if(!pid){const proj=await this.api(tok,'https://script.googleapis.com/v1/projects',{title:'הכסף שלי',parentId:sid});pid=proj.scriptId;sessionStorage.setItem('kesef-gpid',pid)}
       const code=await (await fetch('apps-script.gs',{cache:'no-store'})).text();
-      const manifest={timeZone:'Asia/Jerusalem',exceptionLogging:'STACKDRIVER',runtimeVersion:'V8',oauthScopes:['https://www.googleapis.com/auth/spreadsheets.currentonly','https://www.googleapis.com/auth/drive','https://www.googleapis.com/auth/script.scriptapp','https://www.googleapis.com/auth/script.external_request','https://www.googleapis.com/auth/script.send_mail','https://www.googleapis.com/auth/userinfo.email'],webapp:{executeAs:'USER_DEPLOYING',access:'ANYONE_ANONYMOUS'}};
+      const manifest={"timeZone":"Asia/Jerusalem","runtimeVersion":"V8","exceptionLogging":"STACKDRIVER","oauthScopes":["https://www.googleapis.com/auth/spreadsheets.currentonly","https://www.googleapis.com/auth/script.container.ui","https://www.googleapis.com/auth/script.scriptapp","https://www.googleapis.com/auth/script.send_mail","https://www.googleapis.com/auth/script.external_request"],"urlFetchWhitelist":["https://raw.githubusercontent.com/enoshc/kesef/","https://*.push.apple.com/","https://fcm.googleapis.com/","https://*.push.services.mozilla.com/","https://*.notify.windows.com/","https://*.interactivebrokers.com/AccountManagement/","https://boi.org.il/PublicApi/"],"webapp":{"executeAs":"USER_DEPLOYING","access":"ANYONE_ANONYMOUS"}};
       await this.api(tok,'https://script.googleapis.com/v1/projects/'+pid+'/content',{files:[{name:'appsscript',type:'JSON',source:JSON.stringify(manifest)},{name:'Code',type:'SERVER_JS',source:code}]},'PUT');
       const ver=await this.api(tok,'https://script.googleapis.com/v1/projects/'+pid+'/versions',{description:'kesef'});
       const dep=await this.api(tok,'https://script.googleapis.com/v1/projects/'+pid+'/deployments',{versionNumber:ver.versionNumber,manifestFileName:'appsscript',description:'הכסף שלי'});
@@ -184,7 +175,7 @@ async function connectJoin(code,merge){
 async function startSync(url,key,merge,sheet,v,ro=false){
   if(sample){S=blank();sample=false}
   SY={on:true,url,key,since:0,dirty:[],idirty:[],cfgDirty:false,last:0,err:'',sheet:sheet||'',sv:+v||2,ro:!!ro,auto:false};
-  if(merge){S.tx=S.tx.filter(t=>!t.del);S.tx.forEach(t=>{t.u=t.u||Date.now();SY.dirty.push(t.id)});S.items=S.items.filter(t=>!t.del);S.items.forEach(t=>{t.u=t.u||Date.now();SY.idirty.push(t.id)});S.su=Date.now();SY.cfgDirty=true}
+  if(merge){S.tx=S.tx.filter(t=>!t.del);S.tx.forEach(t=>{t.u=t.u||Date.now();SY.dirty.push(t.id)});S.items=S.items.filter(t=>!t.del);S.items.forEach(t=>{t.u=t.u||Date.now();if(t.k!=='pic')SY.idirty.push(t.id)});S.su=Date.now();SY.cfgDirty=true}
   else{S.tx=[];S.items=[];S.su=0}
   if(merge){const used=[...new Set(TX().map(t=>t.img).concat(ITEMS('pic').map(p=>p.img)).filter(Boolean))];
     for(const k of used){try{const x=await IDB.get('i:'+k);if(x&&x.up){x.up=false;await IDB.put('i:'+k,x)}}catch{}}}

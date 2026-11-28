@@ -2,15 +2,14 @@
  * הכסף שלי — סקריפט סנכרון לגוגל שיטס
  * מדביקים את כל הקוד הזה ב־Extensions > Apps Script של הגיליון, שומרים,
  * ופורסים כ־Web app (Execute as: Me, Who has access: Anyone).
- * הסקריפט ניגש רק לגיליון הזה ולתיקיית "הכסף שלי - קבלות" ב־Drive שלך.
+ * הסקריפט ניגש רק לגיליון הזה. אין לו גישה ל־Drive או לתיבת המייל שלך.
  */
 var TX = 'תנועות';
 var CFG = 'הגדרות';
-var FOLDER = 'הכסף שלי - קבלות';
 var H = ['תאריך', 'סוג', 'סכום', 'קטגוריה', 'תיאור', 'קבלה', 'נמחק', 'id', 'catId', 'img', 'u', 's', 'הערה', 'תגיות', 'x'];
 var C = {d: 0, t: 1, a: 2, cn: 3, n: 4, rc: 5, del: 6, id: 7, c: 8, img: 9, u: 10, s: 11, note: 12, tags: 13, x: 14};
 var TECH = C.s - C.id + 1;
-var VERSION = 16;
+var VERSION = 17;
 var AUTO_ = function () { return typeof KESEF_AUTO !== 'undefined' && !!KESEF_AUTO; };
 var DEVS = 'מכשירים';
 var DH = ['dev', 'name', 'endpoint', 'pub', 'prefs', 'tokens', 'queue', 'updated'];
@@ -54,15 +53,13 @@ function doPost(e) {
     }
     var vkey = props.getProperty('VKEY'), ro = !!(vkey && req.key && req.key === vkey);
     if (!key || (req.key !== key && !ro)) return out_({ok: false, err: 'key'});
-    if (ro && ['ping', 'sync', 'getimg', 'push-reg', 'push-prefs', 'push-unreg', 'push-test', 'notifs'].indexOf(req.action) < 0) return out_({ok: false, err: 'ro'});
+    if (ro && ['ping', 'sync', 'push-reg', 'push-prefs', 'push-unreg', 'push-test', 'notifs'].indexOf(req.action) < 0) return out_({ok: false, err: 'ro'});
     if (ro && req.action === 'sync') { req.tx = []; req.items = []; req.cfg = null; }
     if (req.action === 'ping') return out_({ok: true, v: VERSION, now: Date.now(), sheet: ro ? '' : SpreadsheetApp.getActive().getUrl(), ro: ro, auto: AUTO_()});
-    if (req.action === 'sync') { var so = sync_(req); so.ro = ro; so.auto = AUTO_(); if (ro) so.sheet = ''; return out_(so); }
+    if (req.action === 'sync') { try { cleanupOld_(); } catch (e) {} var so = sync_(req); so.ro = ro; so.auto = AUTO_(); if (ro) so.sheet = ''; return out_(so); }
     if (req.action === 'view-key') return out_(tokenOf_('VKEY', req.rotate, 32));
     if (req.action === 'widget-token') return out_(tokenOf_('WTOK', req.rotate, 24));
     if (req.action === 'reload') { if (typeof KESEF_RELOAD === 'function') KESEF_RELOAD(); return out_({ok: true, v: VERSION, auto: AUTO_()}); }
-    if (req.action === 'img') return out_(putImg_(req));
-    if (req.action === 'getimg') return out_(getImg_(req));
     if (req.action === 'weekly') return out_(weekly_(req));
     if (req.action === 'push-reg') return out_(pushReg_(req));
     if (req.action === 'push-prefs') return out_(pushPrefs_(req));
@@ -72,7 +69,6 @@ function doPost(e) {
     if (req.action === 'ing-token') return out_(ingToken_(req));
     if (req.action === 'ing-test') return out_(ingTest_(req));
     if (req.action === 'ib') return out_(ibSave_(req));
-    if (req.action === 'bn') return out_(bnSave_(req));
     return out_({ok: false, err: 'action'});
   } catch (err) {
     return out_({ok: false, err: 'server', msg: String(err && err.message || err)});
@@ -172,116 +168,6 @@ function ibSave_(req) {
   return ibPull_();
 }
 
-/* שווי בינאנס. המפתח והסוד נשמרים רק בהגדרות הסקריפט, לא בגיליון. */
-function bnHex_(bytes) {
-  var s = '';
-  for (var i = 0; i < bytes.length; i++) {
-    var b = bytes[i];
-    if (b < 0) b += 256;
-    var h = b.toString(16);
-    s += h.length < 2 ? '0' + h : h;
-  }
-  return s;
-}
-function bnSnap_() {
-  try { var o = JSON.parse(PropertiesService.getScriptProperties().getProperty('BNNAV') || ''); } catch (e) { return null; }
-  if (!o || !isFinite(+o.v)) return null;
-  return {v: Math.round(+o.v * 100) / 100, ccy: 'USD', d: String(o.d || '').slice(0, 10), at: +o.at || 0, pct: isFinite(+o.pct) ? Math.round(+o.pct * 100) / 100 : null};
-}
-function bnGet_(path, key, secret) {
-  var qs = 'recvWindow=10000&timestamp=' + Date.now();
-  var sig = bnHex_(Utilities.computeHmacSha256Signature(qs, secret));
-  var res = UrlFetchApp.fetch('https://api.binance.com' + path + '?' + qs + '&signature=' + sig, {
-    muteHttpExceptions: true,
-    headers: {'X-MBX-APIKEY': key}
-  });
-  var body = res.getContentText() || '';
-  var json;
-  try { json = JSON.parse(body); } catch (e) { json = {msg: body.slice(0, 160)}; }
-  if (res.getResponseCode() !== 200) {
-    var err = new Error(String(json.msg || 'binance').slice(0, 180));
-    err.code = json.code;
-    throw err;
-  }
-  return json;
-}
-function bnUsd_() {
-  var rows = JSON.parse(UrlFetchApp.fetch('https://api.binance.com/api/v3/ticker/price', {muteHttpExceptions: true}).getContentText() || '[]');
-  var px = {};
-  for (var i = 0; i < rows.length; i++) px[rows[i].symbol] = parseFloat(rows[i].price);
-  return px;
-}
-function bnFromWallets_(key, secret, px) {
-  var rows = bnGet_('/sapi/v1/asset/wallet/balance', key, secret);
-  if (!rows || !rows.length) return null;
-  var btc = 0, n = 0;
-  for (var i = 0; i < rows.length; i++) {
-    var b = parseFloat(rows[i].balance);
-    if (b > 0) { btc += b; n++; }
-  }
-  if (!(px.BTCUSDT > 0)) return null;
-  return {v: btc * px.BTCUSDT, n: n};
-}
-function bnFromSpot_(key, secret, px) {
-  var acct = bnGet_('/api/v3/account', key, secret);
-  var usd = 0, n = 0, stable = {USDT: 1, USDC: 1, FDUSD: 1, BUSD: 1, TUSD: 1, USD: 1};
-  var list = acct.balances || [];
-  for (var i = 0; i < list.length; i++) {
-    var q = (parseFloat(list[i].free) || 0) + (parseFloat(list[i].locked) || 0);
-    if (!(q > 0)) continue;
-    var a = String(list[i].asset || '');
-    var p = stable[a] ? 1 : (px[a + 'USDT'] || (px[a + 'USDC'] && px.USDCUSDT ? px[a + 'USDC'] * px.USDCUSDT : 0));
-    if (!(p > 0)) continue;
-    usd += q * p;
-    n++;
-  }
-  return {v: usd, n: n};
-}
-function bnEnsure_() {
-  var has = false, all = ScriptApp.getProjectTriggers();
-  for (var i = 0; i < all.length; i++) if (all[i].getHandlerFunction() === 'bnDaily') has = true;
-  if (!has) ScriptApp.newTrigger('bnDaily').timeBased().everyDays(1).atHour(8).create();
-}
-function bnPull_() {
-  var props = PropertiesService.getScriptProperties();
-  var key = props.getProperty('BNKEY'), secret = props.getProperty('BNSEC');
-  if (!key || !secret) return {ok: false, err: 'bn_none'};
-  var px, got;
-  try {
-    px = bnUsd_();
-    try { got = bnFromWallets_(key, secret, px); } catch (e) { got = null; }
-    var spot = null;
-    try { if (!got || !(got.v > 0)) spot = bnFromSpot_(key, secret, px); } catch (e2) { if (!got) throw e2; }
-    if (spot && (!got || spot.v > got.v)) got = spot;
-  } catch (e) {
-    var m = String(e && e.message || e);
-    if (/-2015|IP|permissions/i.test(m)) return {ok: false, err: 'bn_ip', msg: 'בינאנס חסמה את המפתח. צריך מפתח בלי הגבלת IP, ורק עם Enable Reading.'};
-    return {ok: false, err: 'bn_api', msg: m.slice(0, 180)};
-  }
-  if (!got || !(got.v >= 0)) return {ok: false, err: 'bn_parse', msg: 'לא הצלחתי לחשב שווי.'};
-  var nav = {v: Math.round(got.v * 100) / 100, ccy: 'USD', d: Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'yyyy-MM-dd'), at: Date.now()};
-  var prev = bnSnap_();
-  if (prev && prev.v && prev.d && prev.d !== nav.d) nav.pct = Math.round((nav.v - prev.v) / Math.abs(prev.v) * 10000) / 100;
-  props.setProperty('BNNAV', JSON.stringify(nav));
-  return {ok: true, v: VERSION, bn: nav};
-}
-function bnDaily() {
-  try { bnPull_(); } catch (e) {}
-}
-function bnSave_(req) {
-  var props = PropertiesService.getScriptProperties();
-  if (req.clear) {
-    props.deleteProperty('BNKEY'); props.deleteProperty('BNSEC'); props.deleteProperty('BNNAV');
-    return {ok: true, v: VERSION, bn: null};
-  }
-  var key = String(req.key || '').trim(), secret = String(req.secret || '').trim();
-  if (key.length < 16 || secret.length < 16) return {ok: false, err: 'bn_bad'};
-  props.setProperty('BNKEY', key);
-  props.setProperty('BNSEC', secret);
-  try { bnEnsure_(); } catch (e) {}
-  return bnPull_();
-}
-
 /* ---------- סוגי תנועות: הקטגוריה קובעת מה זה, הכיוון (סוג) קובע אם נכנס או יצא ----------
  * הוצאה בקטגוריית הוצאה = הוצאה. הכנסה בקטגוריית הוצאה = זיכוי שמקטין אותה.
  * בחיסכון: הוצאה = הפקדה, הכנסה = משיכה. העברה בין חשבונות לא נספרת בכלל. */
@@ -348,15 +234,6 @@ function safe_(s) {
   return /^[=+\-@]/.test(s) ? "'" + s : s;
 }
 
-function link_(fileId) {
-  return '=HYPERLINK("https://drive.google.com/file/d/' + fileId + '/view","קבלה")';
-}
-
-function imgMap_() {
-  var p = PropertiesService.getScriptProperties().getProperties(), m = {};
-  for (var k in p) if (k.indexOf('img_') === 0) m[k.slice(4)] = p[k];
-  return m;
-}
 
 function toRow_(t, now, imgs) {
   var m = String(t.d || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -366,7 +243,7 @@ function toRow_(t, now, imgs) {
     vals: [date, t.t === 'inc' ? 'הכנסה' : 'הוצאה', Math.abs(+t.a || 0), safe_(t.cn), safe_(t.n), '', t.del ? 'כן' : '',
       String(t.id), String(t.c || ''), img, +t.u || now, now, safe_(String(t.note || '').slice(0, 500)),
       safe_((Array.isArray(t.tags) ? t.tags : []).map(String).join(', ').slice(0, 300)), cleanX_(t.x)],
-    f: img && imgs[img] ? link_(imgs[img]) : ''
+    f: ''
   };
 }
 
@@ -414,7 +291,7 @@ function sync_(req) {
     }
     if (id) idx[id] = r;
   }
-  var imgs = imgMap_(), append = [], sent = {};
+  var imgs = {}, append = [], sent = {};
   (req.tx || []).forEach(function (t) {
     if (!t || !t.id) return;
     var row = toRow_(t, now, imgs), at = idx[t.id];
@@ -450,7 +327,7 @@ function sync_(req) {
     var curCfg = (req.cfg && (+req.cfg.u || 0) >= cu) ? req.cfg : JSON.parse(cv[0] || '{}');
     notify_(req, append, it.newMsgs, data, curCfg, tz, now);
   } catch (e) {}
-  return {ok: true, v: VERSION, now: now, tx: out, ids: req.full ? ids : undefined, cfg: cfg, ib: ibSnap_(), bn: bnSnap_(),
+  return {ok: true, v: VERSION, now: now, tx: out, ids: req.full ? ids : undefined, cfg: cfg, ib: ibSnap_(),
     items: it.items, itemIds: req.full ? it.ids : undefined, sheet: SpreadsheetApp.getActive().getUrl()};
 }
 
@@ -473,10 +350,7 @@ function cleanItem_(it, k, now) {
     img: String(it.img || '').replace(/[^a-z0-9]/gi, '').slice(0, 40)};
 }
 
-function linkPic_(sh, k, r, it, imgs) {
-  var K = KINDS[k];
-  if (K.L && it.img && imgs[it.img] && !it.del) sh.getRange(r, K.L).setFormula(link_(imgs[it.img]));
-}
+function linkPic_() {}
 
 function syncItems_(req, since, now, imgs) {
   var incoming = {}, out = [], ids = [], newMsgs = [];
@@ -554,40 +428,6 @@ function writeCats_(cf, cfg) {
   cf.getRange(4, 1, 1, 5).setFontWeight('bold');
 }
 
-function folder_() {
-  var it = DriveApp.getFoldersByName(FOLDER);
-  return it.hasNext() ? it.next() : DriveApp.createFolder(FOLDER);
-}
-
-function putImg_(req) {
-  if (!req.id || !req.b64) return {ok: false, err: 'img'};
-  var id = String(req.id).replace(/[^a-z0-9]/gi, '').slice(0, 40);
-  var props = PropertiesService.getScriptProperties();
-  var ex = props.getProperty('img_' + id);
-  if (ex) return {ok: true, file: ex};
-  var blob = Utilities.newBlob(Utilities.base64Decode(req.b64), req.mime || 'image/jpeg', id + '.jpg');
-  var f = folder_().createFile(blob);
-  props.setProperty('img_' + id, f.getId());
-  var sh = setup_(), n = sh.getLastRow() - 1;
-  if (n > 0) {
-    var col = sh.getRange(2, C.img + 1, n, 1).getValues();
-    for (var i = 0; i < n; i++) if (String(col[i][0]) === id) sh.getRange(i + 2, C.rc + 1).setFormula(link_(f.getId()));
-  }
-  var ps = SpreadsheetApp.getActive().getSheetByName(KINDS.pic.name);
-  if (ps && ps.getLastRow() > 1) {
-    var K = KINDS.pic, dcol = ps.getRange(2, K.V + 4, ps.getLastRow() - 1, 1).getValues();
-    for (var j = 0; j < dcol.length; j++) if (String(dcol[j][0]).indexOf('"img":"' + id + '"') >= 0) ps.getRange(j + 2, K.L).setFormula(link_(f.getId()));
-  }
-  return {ok: true, file: f.getId()};
-}
-
-function getImg_(req) {
-  var fid = PropertiesService.getScriptProperties().getProperty('img_' + String(req.id));
-  if (!fid) return {ok: false, err: 'noimg'};
-  var b = DriveApp.getFileById(fid).getBlob();
-  return {ok: true, b64: Utilities.base64Encode(b.getBytes()), mime: b.getContentType()};
-}
-
 /** כשעורכים את הגיליון ביד, השינוי מסומן כדי שיגיע לאפליקציה. */
 function onEdit(e) {
   try {
@@ -651,7 +491,6 @@ function kesefConnect() {
 function authorize() {
   MailApp.getRemainingDailyQuota();
   ScriptApp.getProjectTriggers();
-  DriveApp.getRootFolder();
   UrlFetchApp.getRequest('https://web.push.apple.com/');
   return 'ok';
 }
@@ -1320,4 +1159,17 @@ function summary_(w) {
   var rv = data.filter(function (v) { if (!v[C.id] || !v[C.x]) return false; var x = parseX_(v[C.x]); return x.rv && !/^(כן|v|x|1|true|yes)$/i.test(String(v[C.del]).trim()); }).length;
   return {ok: true, v: VERSION, name: cfg.name || 'הכסף שלי', month: MONTHS_[+ym.slice(5) - 1] + ' ' + ym.slice(0, 4), left: Math.round(inc - spend - sav),
     inc: Math.round(inc), spend: Math.round(spend), sav: Math.round(sav), goal: goalFor_(cats, sal, cfg), cats: rows, review: rv, ts: Date.now()};
+}
+
+/** ניקוי חד־פעמי של מה שנשאר מבינאנס ומתמונות שנשמרו ב־Drive בגרסאות קודמות. */
+function cleanupOld_() {
+  var p = PropertiesService.getScriptProperties();
+  if (p.getProperty('CLEAN17')) return;
+  ['BNKEY', 'BNSEC', 'BNNAV'].forEach(function (k) { p.deleteProperty(k); });
+  var all = p.getKeys();
+  for (var i = 0; i < all.length; i++) if (all[i].indexOf('img_') === 0) p.deleteProperty(all[i]);
+  try {
+    ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'bnDaily') ScriptApp.deleteTrigger(t); });
+  } catch (e) {}
+  p.setProperty('CLEAN17', '1');
 }

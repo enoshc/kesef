@@ -7,7 +7,7 @@ function txBadges(t){const x=t.x||{},k=kd(t),b=[];if(x.rv)b.push('<span class="b
 function amtHtml(t){const k=kd(t);if(k==='int')return `<span class="ta int">${t.t==='inc'?'⇠':'⇢'} ${fmt(t.a)}</span>`;if(isRef(t))return `<span class="ta ref">+${fmt(t.a)}</span>`;const inc=incA(t)>0;return `<span class="ta${inc?' inc':''}">${inc?'+':''}${fmt(t.a)}</span>`}
 function txRow(t,withDate){const c=cat(t.c);
   const sub=(c?.name||'ללא קטגוריה')+(withDate?', '+t.d.slice(8)+'/'+t.d.slice(5,7):'');
-  return `<button class="txr" data-open="${esc(t.id)}"><span class="tav" style="--c:${col(c)}">${esc((c?.name||'?').slice(0,1))}${t.img?`<img data-img="${esc(t.img)}" alt="">`:''}</span><span class="tm"><b>${esc(t.n||c?.name||'ללא תיאור')}</b><small>${esc(sub)}${txBadges(t)}</small>${t.note?`<small class="tnote"><svg class="ic"><use href="#i-note"/></svg>${esc(t.note)}</small>`:''}${t.tags?.length?`<small class="tglist">${t.tags.map(g=>`<span class="tg">#${esc(g)}</span>`).join('')}</small>`:''}</span>${amtHtml(t)}</button>`}
+  return `<button class="txr" data-open="${esc(t.id)}"><span class="tav" style="--c:${col(c)}">${esc((c?.name||'?').slice(0,1))}</span><span class="tm"><b>${esc(t.n||c?.name||'ללא תיאור')}</b><small>${esc(sub)}${txBadges(t)}</small>${t.note?`<small class="tnote"><svg class="ic"><use href="#i-note"/></svg>${esc(t.note)}</small>`:''}${t.tags?.length?`<small class="tglist">${t.tags.map(g=>`<span class="tg">#${esc(g)}</span>`).join('')}</small>`:''}</span>${amtHtml(t)}</button>`}
 function catOpts(sel){const o=c=>`<option value="${esc(c.id)}"${c.id===sel?' selected':''}>${esc(c.name)}</option>`,it=ints();return `<optgroup label="הוצאות">${exps().map(o).join('')}</optgroup><optgroup label="הכנסות">${incs().map(o).join('')}</optgroup>${it.length?`<optgroup label="העברות בין החשבונות שלך">${it.map(o).join('')}</optgroup>`:''}`}
 const TF={exp:t=>(kd(t)==='exp'||kd(t)==='sav')&&t.t==='exp',inc:t=>kd(t)==='inc',ref:isRef,int:t=>kd(t)==='int',rv:t=>!!t.x?.rv,sp:t=>!!(t.x?.sp?.length||t.x?.lk)};
 const TFL={all:'הכול',exp:'הוצאות',inc:'הכנסות',ref:'זיכויים',int:'העברות פנימיות',rv:'לבדיקה',sp:'חלוקה עם חברים'};
@@ -42,7 +42,7 @@ function renderTx(){
 <td class="ct" style="border-inline-start-color:${col(c)}"><select data-f="c" aria-label="קטגוריה">${catOpts(t.c)}</select></td>
 <td class="amt ${incA(t)>0?'inc':isRef(t)?'ref':kd(t)==='int'?'int':''}"><input type="number" inputmode="decimal" min="0" step="0.01" data-f="a" value="${+t.a||0}" aria-label="סכום"></td>
 <td class="nto"><input data-f="note" value="${esc(t.note||'')}" maxlength="500" placeholder="הערה" aria-label="הערה"></td>
-<td class="x px"><button class="mini" data-open="${esc(t.id)}" aria-label="פרטים ותמונה">${t.img?`<img data-img="${esc(t.img)}" alt="">`:'<svg class="ic"><use href="#i-cam"/></svg>'}</button></td>
+<td class="x px"><button class="mini" data-open="${esc(t.id)}" aria-label="פרטים"><svg class="ic"><use href="#i-note"/></svg></button></td>
 <td class="x"><button data-del aria-label="מחק שורה"><svg class="ic"><use href="#i-x"/></svg></button></td></tr>`}).join(''):`<tr><td colspan="7" class="empty">${TX().length?'אין תנועות שמתאימות לסינון.':'עוד אין תנועות.'}</td></tr>`;
   hydrate($('#tb'));
 }
