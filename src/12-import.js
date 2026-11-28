@@ -43,22 +43,55 @@ function ruleCat(n,kind){for(const [name,rx] of (kind==='inc'?IRULES:RULES))if(r
 let pdfP=null;
 function loadPdf(){if(window.pdfjsLib)return Promise.resolve();return pdfP||(pdfP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';s.onload=()=>{pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';res()};s.onerror=()=>{pdfP=null;rej(new Error('pdf'))};document.head.appendChild(s)}))}
 function pdfRows(items){
-  const sorted=[...items].sort((a,b)=>b.y-a.y||a.x-b.x),lines=[];
-  for(const it of sorted){const last=lines[lines.length-1];if(last&&Math.abs(last.y-it.y)<3)last.items.push(it);else lines.push({y:it.y,items:[it]})}
+  const clean=items.map(it=>({s:String(it.s||'').replace(/[\u200e\u200f\u202a-\u202e]/g,'').trim(),x:it.x,y:it.y,w:it.w||0})).filter(it=>it.s);
+  const sorted=[...clean].sort((a,b)=>b.y-a.y||b.x-a.x),lines=[];
+  for(const it of sorted){const last=lines[lines.length-1];if(last&&Math.abs(last.y-it.y)<5)last.items.push(it);else lines.push({y:it.y,items:[it]})}
+  const joined=l=>l.items.map(i=>i.s).join(' ');
+  const hi=lines.findIndex(l=>/תאריך/.test(joined(l))&&/חובה|זכות|פעולה/.test(joined(l)));
+  const right=it=>it.x+(it.w||0);
+  if(hi>=0){
+    const heads=[];
+    for(const it of lines[hi].items){
+      let key='';
+      if(/תאריך/.test(it.s)&&!/ערך/.test(it.s))key='d';
+      else if(/פעולה|תיאור|פרטים/.test(it.s))key='n';
+      else if(/^חובה$|חובה/.test(it.s)&&it.s.length<8)key='out';
+      else if(/זכות/.test(it.s)&&it.s.length<8)key='in';
+      else if(/יתרה/.test(it.s))key='bal';
+      if(key)heads.push({key,r:right(it)});
+    }
+    if(heads.some(h=>h.key==='d')&&heads.some(h=>h.key==='out'||h.key==='in')){
+      const col=it=>{let b=null,d=1e9;const r=right(it);for(const h of heads){const dd=Math.abs(h.r-r);if(dd<d){d=dd;b=h}}return b&&d<90?b.key:''};
+      const money=arr=>{const s=arr.join('').replace(/[₪\s]/g,'').replace(/−/g,'-');const m=s.match(/\d{1,3}(?:,\d{3})*(?:\.\d{2})?|\d+\.\d{2}/);return m?m[0]:''};
+      const out=[];
+      for(const l of lines.slice(hi+1)){
+        const cell={d:[],n:[],out:[],in:[]};
+        for(const it of [...l.items].sort((a,b)=>right(b)-right(a))){const k=col(it);if(cell[k])cell[k].push(it.s)}
+        const d=(cell.d.join('').match(/\d{1,2}[./]\d{1,2}[./]\d{2,4}/)||[])[0];
+        const debit=money(cell.out),credit=money(cell.in);
+        if(!d||(!debit&&!credit))continue;
+        const n=cell.n.join(' ').replace(/\s+/g,' ').trim().slice(0,120);
+        if(/סה"?כ|יתרת פתיחה|יתרת סגירה/.test(n))continue;
+        out.push([d,n,debit,credit]);
+      }
+      if(out.length)return [['תאריך','תיאור','חובה','זכות'],...out];
+    }
+  }
   const out=[];
   for(const l of lines){
     const bits=[];
-    for(const it of [...l.items].sort((a,b)=>a.x-b.x)){const s=String(it.s||'').trim();if(!s)continue;const prev=bits[bits.length-1];
+    for(const it of [...l.items].sort((a,b)=>a.x-b.x)){const s=it.s;if(!s)continue;const prev=bits[bits.length-1];
       if(prev&&(s==='-'||s==='−')&&/^\d[\d,]*\.\d{2}$/.test(prev.s)){prev.s+='-';continue}
       if(prev&&/^[-−]$/.test(prev.s)&&/^\d[\d,]*\.\d{2}$/.test(s)){prev.s=s+'-';continue}
-      bits.push({s,x:it.x})}
+      bits.push({s,x:it.x,r:right(it)})}
     const date=bits.find(b=>/^\d{1,2}[./]\d{1,2}[./]\d{2,4}$/.test(b.s));
-    const amts=bits.filter(b=>/^\d{1,3}(?:,\d{3})*\.\d{2}-?$|^\d+\.\d{2}-?$/.test(b.s));
-    if(!date||!amts.length)continue;
-    const mov=amts.length>1?amts.slice().sort((a,b)=>b.x-a.x)[0]:amts[0];
-    const desc=bits.filter(b=>b!==date&&b!==mov&&!amts.includes(b)).map(b=>b.s).join(' ').replace(/\s+/g,' ').trim();
+    const amts=bits.filter(b=>/^₪?\d{1,3}(?:,\d{3})*\.\d{2}-?$|^₪?\d+\.\d{2}-?$/.test(b.s.replace(/₪/g,''))||/^₪/.test(b.s)&&/\d/.test(b.s));
+    const plain=amts.filter(b=>!/^₪/.test(b.s));
+    if(!date||!plain.length)continue;
+    const mov=plain.slice().sort((a,b)=>b.r-a.r)[0];
+    const desc=bits.filter(b=>b!==date&&!amts.includes(b)).map(b=>b.s).join(' ').replace(/\s+/g,' ').trim();
     if(/סה"?כ|יתרת פתיחה|יתרת סגירה|^תאריך$/.test(desc))continue;
-    out.push([date.s,desc.slice(0,120),mov.s]);
+    out.push([date.s,desc.slice(0,120),mov.s.replace(/₪/g,'')]);
   }
   return out.length?[['תאריך','תיאור','סכום'],...out]:null;
 }
@@ -67,7 +100,7 @@ async function pdfToAoa(buf){
   const items=[];
   for(let p=1;p<=pdf.numPages;p++){
     const tc=await (await pdf.getPage(p)).getTextContent();
-    tc.items.forEach(it=>{if(!it.str||!String(it.str).trim())return;items.push({s:it.str,x:it.transform[4],y:it.transform[5]+p*100000})});
+    tc.items.forEach(it=>{if(!it.str||!String(it.str).trim())return;items.push({s:it.str,x:it.transform[4],y:it.transform[5]+p*100000,w:it.width||0})});
   }
   if(!items.length)return null;
   return pdfRows(items);
