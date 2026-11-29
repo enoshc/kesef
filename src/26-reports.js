@@ -25,6 +25,16 @@ function periodCard(){
 ${rows.map(r=>`<div class="trow"><span><i class="sw" style="background:${r.color}"></i> ${esc(r.name)}</span><b>${esc(fmt(r.s))}</b></div>`).join('')||'<p class="hint" style="margin:0">אין הוצאות בתקופה הזו.</p>'}
 </div>`;
 }
+function insightsCard(){
+  const cur=ui.cur,inc=tot(cur,'inc'),exp=spendM(cur),net=inc-exp;
+  const prev=shiftYm(cur,-1),pexp=spendM(prev);
+  const tips=[];
+  if(inc&&exp)tips.push(`הוצאת ${Math.round(exp/inc*100)}% מההכנסות החודש.`);
+  if(pexp&&exp)tips.push(exp>pexp?`הוצאות גבוהות ב-${Math.round((exp-pexp)/pexp*100)}% מהחודש הקודם.`:`הוצאות נמוכות ב-${Math.round((pexp-exp)/pexp*100)}% מהחודש הקודם.`);
+  if(net<0)tips.push('חרגת מההכנסות החודש.');
+  else if(net>0)tips.push(`נשאר עודף של ${fmt(net)}.`);
+  return tips.length?`<div class="card span2"><h2>תובנות קצרות</h2><ul class="hint" style="margin:0;padding-inline-start:18px">${tips.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>`:'';
+}
 function renderReports(){
   const cur=ui.cur,prev=[1,2,3].map(k=>shiftYm(cur,-k)).filter(m=>inM(m).length),ly=shiftYm(cur,-12),hasLy=inM(ly).length>0,mn=MN[mIdx(cur)];
   const avg=(f)=>prev.length?prev.reduce((s,m)=>s+f(m),0)/prev.length:0;
