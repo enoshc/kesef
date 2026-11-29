@@ -17,7 +17,23 @@ function renderHome(){
   const ch=(a,b)=>b?`${a>=b?'↑':'↓'} ${Math.abs(Math.round((a-b)/b*100))}% מהחודש הקודם`:'אין נתון לחודש הקודם';
   const f=[['הכנסות',fmt(inc),ch(inc,pi)],['הוצאות',fmt(spend),ch(spend,pspend)]];
   $('#figs').innerHTML=f.map(x=>`<div><span>${esc(x[0])}</span><b>${esc(x[1])}</b><small>${esc(x[2])}</small></div>`).join('');
-  $('#noteHome').hidden=!sample;$('#hName').textContent=S.profile.name;
+  const note=$('#noteHome');
+  if(note){
+    note.hidden=!sample;
+    if(sample){
+      note.innerHTML=`<div class="onb">
+        <b>ברוך הבא לכסף שלי</b>
+        <span>אלה נתוני דוגמה. אפשר לערוך אותם, או להתחיל מאפס עם הפעולות הבאות:</span>
+        <div class="onb-acts">
+          <button class="btn sm" data-act="set-name">הגדר שם</button>
+          <button class="btn sm" data-act="set-goal">קבע יעד חיסכון</button>
+          <button class="btn sm" data-act="add-salary">הוסף משכורת</button>
+          <button class="btn sm" data-act="fresh">התחל טבלה ריקה</button>
+        </div>
+      </div>`;
+    }
+  }
+  $('#hName').textContent=S.profile.name;
   renderIbBan();
   renderHomeMsg();renderHomeAlbum();renderForecast();renderInbox();renderCardHome();
   renderAlerts();renderGoal();renderCats();drawChart();

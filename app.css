@@ -797,3 +797,10 @@ body.locked .instbar{display:none}
 /* גודל מטרה למגע: לפחות 24 פיקסל (WCAG 2.2) */
 th>button{min-height:28px;padding-block:4px}
 .instbar{max-width:560px;margin-inline:auto}
+
+/* onboarding note */
+.onb{display:flex;flex-direction:column;gap:8px;padding:4px 0}
+.onb b{font-size:1.05rem}
+.onb-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.onb-acts .btn{flex:1 1 auto;min-width:120px}
+

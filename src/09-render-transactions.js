@@ -22,7 +22,11 @@ function currentList(){
 }
 function setSeg(el,v){$$('button',el).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v)))}
 function renderTx(){
-  $('#noteTx').hidden=!sample;
+  const ntx=$('#noteTx');
+  if(ntx){
+    ntx.hidden=!sample;
+    if(sample) ntx.innerHTML=`<span>אלה נתוני דוגמה. כל שינוי יישמר.</span><button class="btn sm" data-act="fresh">התחל מאפס</button>`;
+  }
   $('#catF').innerHTML='<option value="">כל הקטגוריות</option>'+catOpts(ui.catF);
   const at=allTags();if(ui.tagF&&!at.includes(ui.tagF))ui.tagF='';$('#tagFL').hidden=!at.length;$('#tagF').innerHTML='<option value="">כל התגיות</option>'+at.map(g=>`<option value="${esc(g)}"${g===ui.tagF?' selected':''}>#${esc(g)}</option>`).join('');
   setSeg($('#typeF'),ui.typeF);setSeg($('#scope'),ui.scope);setSeg($('#modeSeg'),ui.mode);renderFilt();

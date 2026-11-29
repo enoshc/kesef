@@ -517,7 +517,23 @@ function renderHome(){
   const ch=(a,b)=>b?`${a>=b?'↑':'↓'} ${Math.abs(Math.round((a-b)/b*100))}% מהחודש הקודם`:'אין נתון לחודש הקודם';
   const f=[['הכנסות',fmt(inc),ch(inc,pi)],['הוצאות',fmt(spend),ch(spend,pspend)]];
   $('#figs').innerHTML=f.map(x=>`<div><span>${esc(x[0])}</span><b>${esc(x[1])}</b><small>${esc(x[2])}</small></div>`).join('');
-  $('#noteHome').hidden=!sample;$('#hName').textContent=S.profile.name;
+  const note=$('#noteHome');
+  if(note){
+    note.hidden=!sample;
+    if(sample){
+      note.innerHTML=`<div class="onb">
+        <b>ברוך הבא לכסף שלי</b>
+        <span>אלה נתוני דוגמה. אפשר לערוך אותם, או להתחיל מאפס עם הפעולות הבאות:</span>
+        <div class="onb-acts">
+          <button class="btn sm" data-act="set-name">הגדר שם</button>
+          <button class="btn sm" data-act="set-goal">קבע יעד חיסכון</button>
+          <button class="btn sm" data-act="add-salary">הוסף משכורת</button>
+          <button class="btn sm" data-act="fresh">התחל טבלה ריקה</button>
+        </div>
+      </div>`;
+    }
+  }
+  $('#hName').textContent=S.profile.name;
   renderIbBan();
   renderHomeMsg();renderHomeAlbum();renderForecast();renderInbox();renderCardHome();
   renderAlerts();renderGoal();renderCats();drawChart();
@@ -668,7 +684,11 @@ function currentList(){
 }
 function setSeg(el,v){$$('button',el).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v)))}
 function renderTx(){
-  $('#noteTx').hidden=!sample;
+  const ntx=$('#noteTx');
+  if(ntx){
+    ntx.hidden=!sample;
+    if(sample) ntx.innerHTML=`<span>אלה נתוני דוגמה. כל שינוי יישמר.</span><button class="btn sm" data-act="fresh">התחל מאפס</button>`;
+  }
   $('#catF').innerHTML='<option value="">כל הקטגוריות</option>'+catOpts(ui.catF);
   const at=allTags();if(ui.tagF&&!at.includes(ui.tagF))ui.tagF='';$('#tagFL').hidden=!at.length;$('#tagF').innerHTML='<option value="">כל התגיות</option>'+at.map(g=>`<option value="${esc(g)}"${g===ui.tagF?' selected':''}>#${esc(g)}</option>`).join('');
   setSeg($('#typeF'),ui.typeF);setSeg($('#scope'),ui.scope);setSeg($('#modeSeg'),ui.mode);renderFilt();
@@ -1228,6 +1248,9 @@ const ACT={
   exp:()=>openTx({type:'exp'}),inc:()=>openTx({type:'inc'}),salary:openSal,
   undo,
   fresh:async()=>{if(!(await ask('להתחיל טבלה ריקה?','נתוני הדוגמה יימחקו והקטגוריות יחזרו לברירת המחדל.','התחל מאפס')))return;pushHist();replaceAll(blank());toast('הטבלה ריקה ומוכנה',true)},
+  'set-name':()=>{const n=prompt('איך לקרוא לך? (יופיע בראש האפליקציה)', S.profile.name||''); if(n!==null){S.profile.name=String(n).slice(0,40);persist();render();toast('השם עודכן')}},
+  'set-goal':()=>{const g=prompt('יעד חיסכון חודשי (בשקלים)', String(S.goal||2000)); const n=parseFloat(g); if(isFinite(n)&&n>=0){S.goal=n;persist();render();toast('יעד החיסכון עודכן')}},
+  'add-salary':()=>openTx({type:'inc',cat:'i1'}),
   'wipe-tx':async()=>{const ids=TX().map(t=>t.id);if(!ids.length){toast('אין תנועות למחוק');return}
     if(!(await ask(`למחוק ${ids.length} תנועות?`,(SY.on?'הן יימחקו מהמכשיר ומהגיליון המשותף, אצל כל המחוברים. ':'')+'הקטגוריות, התקציבים והקבועות נשארים. אפשר לבטל מיד אחרי.','מחק תנועות',true)))return;
     change(()=>ids.forEach(removeTx),{tx:ids});toast(`נמחקו ${ids.length} תנועות. עכשיו אפשר לייבא מחדש`,true)},

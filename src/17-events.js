@@ -3,6 +3,9 @@ const ACT={
   exp:()=>openTx({type:'exp'}),inc:()=>openTx({type:'inc'}),salary:openSal,
   undo,
   fresh:async()=>{if(!(await ask('להתחיל טבלה ריקה?','נתוני הדוגמה יימחקו והקטגוריות יחזרו לברירת המחדל.','התחל מאפס')))return;pushHist();replaceAll(blank());toast('הטבלה ריקה ומוכנה',true)},
+  'set-name':()=>{const n=prompt('איך לקרוא לך? (יופיע בראש האפליקציה)', S.profile.name||''); if(n!==null){S.profile.name=String(n).slice(0,40);persist();render();toast('השם עודכן')}},
+  'set-goal':()=>{const g=prompt('יעד חיסכון חודשי (בשקלים)', String(S.goal||2000)); const n=parseFloat(g); if(isFinite(n)&&n>=0){S.goal=n;persist();render();toast('יעד החיסכון עודכן')}},
+  'add-salary':()=>openTx({type:'inc',cat:'i1'}),
   'wipe-tx':async()=>{const ids=TX().map(t=>t.id);if(!ids.length){toast('אין תנועות למחוק');return}
     if(!(await ask(`למחוק ${ids.length} תנועות?`,(SY.on?'הן יימחקו מהמכשיר ומהגיליון המשותף, אצל כל המחוברים. ':'')+'הקטגוריות, התקציבים והקבועות נשארים. אפשר לבטל מיד אחרי.','מחק תנועות',true)))return;
     change(()=>ids.forEach(removeTx),{tx:ids});toast(`נמחקו ${ids.length} תנועות. עכשיו אפשר לייבא מחדש`,true)},
