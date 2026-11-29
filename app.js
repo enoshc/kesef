@@ -1625,7 +1625,7 @@ $('#btRemove').addEventListener('click',()=>{const r=btRange();if(!r.n){$('#btEr
   change(()=>ids.forEach(id=>{const t=S.tx.find(x=>x.id===id);t.tags=t.tags.filter(g=>g!==r.n);if(!t.tags.length)delete t.tags}),{tx:ids});hide($('#dTag'));render();toast(`התגית הוסרה מ־${ids.length} תנועות`,true)});
 
 /* ---------- learning categories ---------- */
-const mkey=n=>String(n||'').toLowerCase().replace(/\(.*?\)/g,' ').replace(/[^a-zא-ת ]/g,' ').trim().split(/\s+/).filter(w=>w.length>1).slice(0,2).join(' ');
+const mkey=n=>String(n||'').toLowerCase().replace(/\(.*?\)/g,' ').replace(/[^a-zא-ת0-9 ]/g,' ').trim().split(/\s+/).filter(w=>w.length>1).slice(0,3).join(' ');
 let chipTouched=false;
 function learn(n,c,silent){const k=mkey(n);if(!k||!cat(c))return '';S.rules[k]=c;if(SY.on)SY.cfgDirty=true;return silent?'':k}
 function applyAllOffer(k){const c=S.rules[k],cc=cat(c);if(!cc)return null;const g=catKind(cc)==='inc'?['inc']:catKind(cc)==='int'?['int']:['exp','sav'];const others=TX().filter(t=>mkey(t.n)===k&&t.c!==c&&g.includes(kd(t)));
