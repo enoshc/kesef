@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>kesef-signer — כלי חתימה</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; max-width: 720px; margin: 2rem auto; padding: 1rem; background: #111; color: #eee; }
+  h1 { color: #00a862; }
+  button { background: #00a862; color: #000; border: 0; padding: 0.7rem 1.2rem; margin: 0.4rem 0.2rem; border-radius: 8px; font-size: 1rem; cursor: pointer; }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  textarea, pre { width: 100%; background: #222; color: #0f0; border: 1px solid #444; border-radius: 8px; padding: 0.8rem; font-family: monospace; font-size: 0.85rem; white-space: pre-wrap; word-break: break-all; }
+  .ok { color: #00a862; font-weight: bold; }
+  .err { color: #f55; }
+  .box { background: #1a1a1a; padding: 1rem; border-radius: 10px; margin: 1rem 0; }
+  label { display: block; margin: 0.5rem 0; }
+</style>
+</head>
+<body>
+<h1>kesef-signer</h1>
+<p>כלי לחתימת <code>apps-script.gs</code>. המפתח הפרטי נשאר אצלך ולא נשלח לשום מקום.</p>
+
+<div class="box">
+  <h2>1. יצירת מפתח</h2>
+  <button id="gen">צור מפתח חדש</button>
+  <p id="genStatus"></p>
+  <div id="pubBox" style="display:none">
+    <label>המפתח הציבורי (שלח לי את זה):</label>
+    <textarea id="pub" rows="8" readonly></textarea>
+  </div>
+</div>
+
+<div class="box">
+  <h2>2. טעינה וחתימה</h2>
+  <button id="load" disabled>טען apps-script.gs מ-GitHub</button>
+  <button id="sign" disabled>חתום</button>
+  <p id="loadStatus"></p>
+  <div id="sigBox" style="display:none">
+    <label>החתימה (שלח לי גם את זה):</label>
+    <textarea id="sig" rows="4" readonly></textarea>
+    <p id="verStatus" class="ok"></p>
+  </div>
+</div>
+
+<div class="box">
+  <h2>הוראות</h2>
+  <ol>
+    <li>לחץ "צור מפתח חדש" — יורד קובץ <code>kesef-signing-key.pem</code>. שמור אותו במקום בטוח עם גיבוי.</li>
+    <li>לחץ "טען apps-script.gs מ-GitHub".</li>
+    <li>לחץ "חתום".</li>
+    <li>העתק את המפתח הציבורי ואת החתימה ושלח לי.</li>
+  </ol>
+</div>
+
+<script>
+let privateKey = null;
+let publicKeyPem = '';
+let srcText = '';
+
+function download(filename, text) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], {type: 'text/plain'}));
+  a.download = filename;
+  a.click();
+}
+
+function arrayBufferToBase64(buffer) {
+  const bytes = new Uint8Array(buffer);
+  let binary = '';
+  for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary);
+}
+
+function pemFromSpki(spki) {
+  const b64 = arrayBufferToBase64(spki);
+  const lines = b64.match(/.{1,64}/g).join('\n');
+  return `-----BEGIN PUBLIC KEY-----\n${lines}\n-----END PUBLIC KEY-----\n`;
+}
+
+async function hashHex(str) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+document.getElementById('gen').onclick = async () => {
+  try {
+    const keyPair = await crypto.subtle.generateKey(
+      { name: 'ECDSA', namedCurve: 'P-256' },
+      true,
+      ['sign', 'verify']
+    );
+    privateKey = keyPair.privateKey;
+
+    const spki = await crypto.subtle.exportKey('spki', keyPair.publicKey);
+    publicKeyPem = pemFromSpki(spki);
+    document.getElementById('pub').value = publicKeyPem;
+    document.getElementById('pubBox').style.display = 'block';
+
+    const pkcs8 = await crypto.subtle.exportKey('pkcs8', privateKey);
+    const pkcs8B64 = arrayBufferToBase64(pkcs8);
+    const pem = `-----BEGIN PRIVATE KEY-----\n${pkcs8B64.match(/.{1,64}/g).join('\n')}\n-----END PRIVATE KEY-----\n`;
+    download('kesef-signing-key.pem', pem);
+
+    document.getElementById('genStatus').innerHTML = '<span class="ok">המפתח נוצר והורד. שמור את הקובץ!</span>';
+    document.getElementById('load').disabled = false;
+  } catch (e) {
+    document.getElementById('genStatus').innerHTML = '<span class="err">שגיאה: ' + e.message + '</span>';
+  }
+};
+
+document.getElementById('load').onclick = async () => {
+  const status = document.getElementById('loadStatus');
+  status.textContent = 'טוען...';
+  try {
+    const r = await fetch('https://raw.githubusercontent.com/enoshc/kesef/main/apps-script.gs?t=' + Date.now());
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    srcText = await r.text();
+    const ver = (srcText.match(/var VERSION = (\d+)/) || [])[1] || '?';
+    status.innerHTML = `<span class="ok">נטען. גרסה ${ver}, אורך ${srcText.length}<br>SHA-256: ${await hashHex(srcText)}</span>`;
+    document.getElementById('sign').disabled = false;
+  } catch (e) {
+    status.innerHTML = '<span class="err">שגיאה בטעינה: ' + e.message + '</span>';
+  }
+};
+
+document.getElementById('sign').onclick = async () => {
+  if (!privateKey || !srcText) return;
+  try {
+    const data = new TextEncoder().encode(srcText);
+    const sig = await crypto.subtle.sign(
+      { name: 'ECDSA', hash: 'SHA-256' },
+      privateKey,
+      data
+    );
+    const sigB64 = arrayBufferToBase64(sig);
+    document.getElementById('sig').value = sigB64;
+    document.getElementById('sigBox').style.display = 'block';
+
+    const pub = await crypto.subtle.importKey(
+      'spki',
+      Uint8Array.from(atob(publicKeyPem.replace(/-----[^-]+-----/g, '').replace(/\s/g, '')), c => c.charCodeAt(0)),
+      { name: 'ECDSA', namedCurve: 'P-256' },
+      false,
+      ['verify']
+    );
+    const ok = await crypto.subtle.verify(
+      { name: 'ECDSA', hash: 'SHA-256' },
+      pub,
+      sig,
+      data
+    );
+    document.getElementById('verStatus').innerHTML = (ok ? 'נחתם ונבדק ✓' : 'בדיקת חתימה נכשלה') + '<br>SHA-256: ' + await hashHex(srcText);
+  } catch (e) {
+    document.getElementById('loadStatus').innerHTML = '<span class="err">שגיאה בחתימה: ' + e.message + '</span>';
+  }
+};
+</script>
+</body>
+</html>

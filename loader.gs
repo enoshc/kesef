@@ -1,18 +1,17 @@
 /**
- * הכסף שלי — קוד טעינה עם עדכונים אוטומטיים
+ * הכסף שלי — קוד טעינה עם עדכונים אוטומטיים + חתימה
  *
  * מדביקים את הקוד הקצר הזה במקום כל הסקריפט, פעם אחת, ופורסים גרסה חדשה.
  * מכאן והלאה הסקריפט מושך לבד את הגרסה העדכנית מ־GitHub (בדיקה פעם בשעה),
- * ואין צורך להעתיק ולפרסם מחדש בכל עדכון.
+ * ורק אם היא חתומה במפתח שלך.
  *
- * חשוב לדעת: מי שיכול לשנות את הקובץ במאגר (enoshc/kesef) יכול להריץ קוד בחשבון
- * הגוגל שלכם, עם אותן הרשאות שנתתם לסקריפט (רק הגיליון הזה: בלי Drive ובלי מייל).
- * את ההרשאות ואת האתרים שהסקריפט מורשה לפנות אליהם נועלים בקובץ appsscript.json (ראו README).
- * השתמשו בזה רק אם אתם סומכים על מי שמנהל את המאגר. אפשר לחזור בכל רגע לקוד המלא.
+ * המפתח הציבורי מוטמע כאן. המפתח הפרטי נשאר אצלך.
  */
 var KESEF_SRC = 'https://raw.githubusercontent.com/enoshc/kesef/main/apps-script.gs';
 var KESEF_AUTO = true;
 var KESEF_SHA = 'O4Cw6XdbFglvhzdFRNGdIlXPUmxjaONqiIAAiSQveOI=';
+var KESEF_PUB = '-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEX3+CHqEfReZWNi85tQOKtk4DodI5\nbLK6Jbistj0XCJJuvHAA2gbEJdIm0qClrMoQzyju8RWgkuz8kHAfjEvJow==\n-----END PUBLIC KEY-----';
+var KESEF_SIG = 'TZMJhY4fd9Oh+8N5OADAKS8NLxDFYhn9xc+eDj0G/KMu6uGShViXrl3XrAFPXmgP6eA5XpDNGPmOPNGYdrxXUQ==';
 var KESEF_TTL = 3600;
 var KESEF_CHUNK = 4000;
 
@@ -42,7 +41,6 @@ function ksHash_(src) {
   return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, src, Utilities.Charset.UTF_8));
 }
 
-/** עותק אחרון שעבד, למקרה ש־GitHub לא זמין. */
 function ksFromProps_() {
   var p = PropertiesService.getScriptProperties(), n = +p.getProperty('ksp_n');
   if (!n) return null;
@@ -102,7 +100,6 @@ function ibDaily() { return K_().ibDaily(); }
 function onOpen(e) { try { var m = K_(true); if (m.onOpen) m.onOpen(e); } catch (err) {} }
 function kesefConnect() { var m = K_(); if (m.kesefConnect) return m.kesefConnect(); }
 
-/** מריצים פעם אחת מהעורך (Run) כדי לאשר את כל ההרשאות שהסקריפט צריך. */
 function authorize() {
   SpreadsheetApp.getActive();
   ScriptApp.getProjectTriggers();
