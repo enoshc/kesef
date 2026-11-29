@@ -2239,6 +2239,23 @@ function renderSetDyn(){const keep={},ae=document.activeElement,aid=ae?.id;['wEm
   Object.keys(keep).forEach(id=>{const el=$('#'+id);if(el){if(el.type==='checkbox')el.checked=keep[id];else el.value=keep[id]}});if(aid)$('#'+aid)?.focus({preventScroll:true})}
 function renderSettings(){try{$('#pName').value=S.profile.name;$('#pMe').value=ui.me}catch(e){}try{renderBudget()}catch(e){}try{renderSetBank()}catch(e){}try{renderSetIb()}catch(e){}try{renderLockCard()}catch(e){}try{renderSetDyn()}catch(e){}}
 document.addEventListener('toggle',e=>{const d=e.target;if(!d.matches||!d.matches('details.ssec')||!d.open||d.dataset.waking)return;const body=d.querySelector(':scope > :not(summary)');if(!body)return;const empty=!body.textContent.trim();if(empty){if(body.id==='lockCard')renderLockCard();else if(body.dataset.sdyn)renderSetDyn();else if(body.id==='setIb')renderSetIb();else if(body.id==='setBank')renderSetBank()}if(empty||body.dataset.sdyn||body.id==='lockCard')wakeDetails(body)},true);
+
+function applyTheme(t){
+  const root=document.documentElement;
+  if(t==='auto'){root.removeAttribute('data-theme')}
+  else root.dataset.theme=t;
+  localStorage.setItem('kesef-theme',t||'auto');
+  $$('#themeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.theme===t?'true':'false'));
+}
+function initTheme(){
+  const saved=localStorage.getItem('kesef-theme')||'auto';
+  applyTheme(saved);
+  const seg=$('#themeSeg');
+  if(seg)seg.addEventListener('click',e=>{
+    const b=e.target.closest('button[data-theme]');
+    if(b)applyTheme(b.dataset.theme);
+  });
+}
 /* ---------- app lock: Face ID / Touch ID + code, per device ---------- */
 const LOCK={k:'kesef-lock',c:null,locked:false,hid:0,
   load(){try{this.c=JSON.parse(localStorage.getItem(this.k)||'null')}catch{this.c=null}if(this.c&&!this.c.g){if(!(+this.c.d))this.c.d=5;this.c.g=1;this.save()}},
@@ -2304,7 +2321,7 @@ document.addEventListener('change',e=>{if(SY.on&&SY.ro&&e.target.closest('#impFi
 /* ---------- boot ---------- */
 try{const bag=(location.hash.length>1?location.hash.slice(1):'')+(location.search.length>1?'&'+location.search.slice(1):'');if(/access_token=|error=/.test(bag)){const raw={};bag.split('&').forEach(p=>{const i=p.indexOf('=');if(i<1)return;raw[decodeURIComponent(p.slice(0,i))]=decodeURIComponent(p.slice(i+1).replace(/\+/g,'%2B'))});/* מקבלים טוקן רק אם הוא חזר מהבקשה שהמכשיר הזה שלח (state), כדי שקישור זדוני לא יחבר את המכשיר לחשבון גוגל של מישהו אחר */let st0=null;try{st0=sessionStorage.getItem('kesef-gstate');sessionStorage.removeItem('kesef-gstate')}catch{}const stOk=!!st0&&raw.state===st0;if(raw.access_token&&stOk){const t=String(raw.access_token).trim();if(t.length>20)sessionStorage.setItem('kesef-gtok',t)};if(raw.access_token&&!stOk)sessionStorage.setItem('kesef-gerr','state');if(raw.error)sessionStorage.setItem('kesef-gerr',raw.error);history.replaceState(null,'',location.pathname+'#sync')}}catch{}
 load();
-function bootApp(){if(bootApp.ran)return;bootApp.ran=true;document.body.classList.toggle('ro',!!(SY.on&&SY.ro));runRec(true);route();loadAvatar();resetIdle();if(SY.on){saveSyncInfo();setTimeout(()=>PUSH.refresh(),4000);setSync('ok');Sync.run(true)}}
+function bootApp(){try{initTheme()}catch{}if(bootApp.ran)return;bootApp.ran=true;document.body.classList.toggle('ro',!!(SY.on&&SY.ro));runRec(true);route();loadAvatar();resetIdle();if(SY.on){saveSyncInfo();setTimeout(()=>PUSH.refresh(),4000);setSync('ok');Sync.run(true)}}
 takeJoinHash();takeGsHash();if(window.__kesefSealed)LOCK.show();else{if(LOCK.on())LOCK.show();bootApp()}
 setInterval(()=>{if(SY.on&&document.visibilityState==='visible')Sync.run()},20000);
 setInterval(()=>{if(SY.on)chrome()},30000);
