@@ -30,7 +30,7 @@ section[lang=en]{direction:ltr;text-align:left;border-top:1px solid #d5e4dc;marg
 <p>במכשיר שלך, ובגיליון ובסקריפט שנוצרים בחשבון הגוגל שלך. מי שמפתח את האפליקציה לא מקבל עותק, לא רואה את הנתונים ואין לו גישה אליהם.</p>
 
 <h2>הרשאות גוגל</h2>
-<p>כשמחברים גיליון בלחיצה, האפליקציה מבקשת מגוגל הרשאה ליצור גיליון חדש, ליצור בו סקריפט ולפרסם אותו בחשבון שלך. ההרשאה משמשת רק לפעולה הזו, בתוך הדפדפן שלך, ולא נשמרת בשום שרת. שימוש האפליקציה במידע שמתקבל מממשקי גוגל עומד ב-<a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, כולל דרישות Limited Use.</p>
+<p>כשמחברים גיליון בלחיצה, האפליקציה מבקשת מגוגל הרשאה ליצור גיליון חדש ולגשת רק אליו, ואז ליצור בו סקריפט ולפרסם אותו. אין לה גישה לשאר הגיליונות בחשבון. יצירת הסקריפט ופרסומו דורשים הרשאה לפרויקטי Apps Script, כי לגוגל אין הרשאה צרה מזו. ההרשאה משמשת רק לפעולה הזו, בתוך הדפדפן שלך, ולא נשמרת בשום שרת. שימוש האפליקציה במידע שמתקבל מממשקי גוגל עומד ב-<a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, כולל דרישות Limited Use.</p>
 
 <h2>שיתוף</h2>
 <p>המידע לא נמכר ולא מועבר לאף אחד. הוא משותף רק עם מי שאתה בוחר לצרף לחשבון בקוד הצטרפות.</p>
@@ -43,7 +43,7 @@ section[lang=en]{direction:ltr;text-align:left;border-top:1px solid #d5e4dc;marg
 
 <section lang="en">
 <h2>Privacy policy (English)</h2>
-<p>"הכסף שלי" (Kesef) runs entirely in your browser and has no server of its own. Your data stays on your device and in a Google Sheet and Apps Script project created in your own Google account. The script can only access that one sheet, and contact a fixed list of services (notifications, exchange rates, and Interactive Brokers if you connect it). When you connect with Google, the app requests permission to create a spreadsheet and an Apps Script project in your account and to deploy it; the access token is used only in your browser for that purpose and is not stored or sent to any server operated by the developer. The developer never receives, sees, sells or shares your data. Use of information received from Google APIs adheres to the Google API Services User Data Policy, including the Limited Use requirements. You can delete your data at any time in the app and in your Google Drive, and revoke access at myaccount.google.com/permissions.</p>
+<p>"הכסף שלי" (Kesef) runs entirely in your browser and has no server of its own. Your data stays on your device and in a Google Sheet and Apps Script project created in your own Google account. The script can only access that one sheet, and contact a fixed list of services (notifications, exchange rates, and Interactive Brokers if you connect it). When you connect with Google, the app requests permission to create one spreadsheet and to access only that file, then to create an Apps Script project in it and deploy it. It does not ask for access to the rest of your spreadsheets. Creating and deploying the script also requires Google's Apps Script project and deployment permissions, which are not offered in a narrower form. The access token is used only in your browser for that purpose and is not stored or sent to any server operated by the developer. The developer never receives, sees, sells or shares your data. Use of information received from Google APIs adheres to the Google API Services User Data Policy, including the Limited Use requirements. You can delete your data at any time in the app and in your Google Drive, and revoke access at myaccount.google.com/permissions.</p>
 </section>
 </body>
 </html>

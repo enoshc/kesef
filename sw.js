@@ -1,5 +1,5 @@
-const C='kesef-v82';
-const A=['./','./index.html','./app.css?v=82','./app.js?v=82','./compat.js?v=82','./early.js?v=82','./manifest.webmanifest','./icon-192-2.png','./icon-512-2.png','./apple-touch-icon-2.png'];
+const C='kesef-v83';
+const A=['./','./index.html','./app.css?v=83','./app.js?v=83','./compat.js?v=83','./early.js?v=83','./manifest.webmanifest','./icon-192-2.png','./icon-512-2.png','./apple-touch-icon-2.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(A)));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{
@@ -27,8 +27,12 @@ self.addEventListener('fetch',e=>{
 
 function idbGet(k){return new Promise(res=>{try{const r=indexedDB.open('kesef',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>{try{const q=r.result.transaction('kv','readonly').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)}catch(e){res(null)}};r.onerror=()=>res(null)}catch(e){res(null)}})}
 self.addEventListener('push',e=>{e.waitUntil((async()=>{
-  await self.registration.showNotification('הכסף שלי',{body:'יש עדכון חדש באפליקציה',icon:'icon-192-2.png',badge:'icon-192-2.png',dir:'rtl',lang:'he'});
+  let items=[];
+  try{const s=await idbGet('sync');if(s&&s.url&&s.nt&&/^https:\/\/script\.google\.com\//.test(s.url)){const r=await fetch(s.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'pull',dev:s.dev,nt:s.nt})});const j=await r.json();if(j&&j.ok&&Array.isArray(j.items))items=j.items}}catch(err){}
+  if(!items.length)items=[{title:'הכסף שלי',body:'יש עדכון חדש באפליקציה'}];
+  const show=items.length>4?items.slice(-3).concat([{title:'הכסף שלי',body:'ועוד '+(items.length-3)+' עדכונים'}]):items;
+  for(const n of show){await self.registration.showNotification(String(n.title||'הכסף שלי').slice(0,60),{body:String(n.body||'').slice(0,240),icon:'icon-192-2.png',badge:'icon-192-2.png',dir:'rtl',lang:'he',data:{type:String(n.type||'')}})}
 })())});
 self.addEventListener('notificationclick',e=>{e.notification.close();const t=e.notification.data&&e.notification.data.type;
-  const url=new URL(t==='msg'?'./#msgs':t==='budget'?'./#home':'./#tx',self.registration.scope).href;
+  const url=new URL(t==='msg'?'./#msgs':(t==='budget'||t==='week'||t==='month')?'./#home':'./#tx',self.registration.scope).href;
   e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{for(const c of cs){if('focus' in c){if(c.navigate)c.navigate(url).catch(()=>{});return c.focus()}}return self.clients.openWindow(url)}))});

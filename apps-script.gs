@@ -9,10 +9,10 @@ var CFG = 'הגדרות';
 var H = ['תאריך', 'סוג', 'סכום', 'קטגוריה', 'תיאור', 'קבלה', 'נמחק', 'id', 'catId', 'img', 'u', 's', 'הערה', 'תגיות', 'x'];
 var C = {d: 0, t: 1, a: 2, cn: 3, n: 4, rc: 5, del: 6, id: 7, c: 8, img: 9, u: 10, s: 11, note: 12, tags: 13, x: 14};
 var TECH = C.s - C.id + 1;
-var VERSION = 19;
+var VERSION = 20;
 var AUTO_ = function () { return typeof KESEF_AUTO !== 'undefined' && !!KESEF_AUTO; };
 var DEVS = 'מכשירים';
-var DH = ['dev', 'name', 'endpoint', 'pub', 'prefs', 'tokens', 'queue', 'updated'];
+var DH = ['dev', 'name', 'endpoint', 'pub', 'prefs', 'tokens', 'queue', 'updated', 'nt'];
 var KINDS = {
   msg: {name: 'הודעות', H: ['תאריך', 'מאת', 'הודעה', 'נמחק', 'id', 'u', 's', 'data'], V: 4, D: 3,
     vis: function (it) { return [new Date(it.ts), safe_(it.by), safe_(it.text), it.del ? 'כן' : '']; }},
@@ -46,6 +46,7 @@ function doPost(e) {
   try { lock.waitLock(25000); } catch (err) { return out_({ok: false, err: 'busy'}); }
   try {
     var key = props.getProperty('KEY');
+    if (req.action === 'pull') return out_(pull_(req));
     if (req.action === 'redeem') return out_(redeem_(req));
     if (req.action === 'pair') {
       if (tooFast_('pair', 30, 3600)) return out_({ok: false, err: 'busy'});
@@ -617,12 +618,13 @@ function sumEnsure_() {
 function devSheet_() {
   var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName(DEVS);
   if (!sh) { sh = ss.insertSheet(DEVS); sh.getRange(1, 1, 1, DH.length).setValues([DH]); try { sh.hideSheet(); } catch (e) {} }
+  else if (sh.getMaxColumns() < DH.length || !sh.getRange(1, DH.length).getValue()) { if (sh.getMaxColumns() < DH.length) sh.insertColumnsAfter(sh.getMaxColumns(), DH.length - sh.getMaxColumns()); sh.getRange(1, DH.length).setValue(DH[DH.length - 1]); }
   return sh;
 }
 function devs_() {
   var sh = devSheet_(), n = Math.max(0, sh.getLastRow() - 1), v = n ? sh.getRange(2, 1, n, DH.length).getValues() : [];
   return v.map(function (r, i) {
-    var o = {row: i + 2, dev: String(r[0] || ''), name: String(r[1] || ''), endpoint: String(r[2] || ''), pub: String(r[3] || '')};
+    var o = {row: i + 2, dev: String(r[0] || ''), name: String(r[1] || ''), endpoint: String(r[2] || ''), pub: String(r[3] || ''), nt: String(r[8] || '')};
     try { o.prefs = JSON.parse(r[4] || '{}'); } catch (e) { o.prefs = {}; }
     try { o.tokens = JSON.parse(r[5] || '[]'); } catch (e) { o.tokens = []; }
     try { o.queue = JSON.parse(r[6] || '[]'); } catch (e) { o.queue = []; }
@@ -631,7 +633,7 @@ function devs_() {
 }
 function saveDev_(o) {
   var sh = devSheet_();
-  var row = [o.dev, safe_(o.name || ''), o.endpoint || '', o.pub || '', JSON.stringify(o.prefs || {}), JSON.stringify(o.tokens || []), JSON.stringify((o.queue || []).slice(-20)), Date.now()];
+  var row = [o.dev, safe_(o.name || ''), o.endpoint || '', o.pub || '', JSON.stringify(o.prefs || {}), JSON.stringify(o.tokens || []), JSON.stringify((o.queue || []).slice(-20)), Date.now(), o.nt || ''];
   if (o.row) sh.getRange(o.row, 1, 1, DH.length).setValues([row]);
   else { sh.getRange(sh.getLastRow() + 1, 1, 1, DH.length).setValues([row]); o.row = sh.getLastRow(); }
 }
@@ -653,15 +655,23 @@ function pushReg_(req) {
     .slice(0, 120).map(function (x) { return {e: x.e, t: String(x.t)}; });
   var d = findDev_(dev) || {dev: dev, queue: []};
   d.name = String(req.name || '').slice(0, 30); d.endpoint = String(req.endpoint); d.pub = String(req.pub); d.tokens = tokens; d.prefs = cleanPrefs_(req.prefs);
+  if (!/^[a-z0-9]{32}$/.test(d.nt || '')) d.nt = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').slice(0, 32);
   saveDev_(d);
   try { sumEnsure_(); } catch (e) {}
-  return {ok: true, v: VERSION};
+  return {ok: true, v: VERSION, nt: d.nt};
 }
 function pushPrefs_(req) {
   var d = findDev_(String(req.dev || ''));
   if (!d) return {ok: false, err: 'nodev'};
   d.prefs = cleanPrefs_(req.prefs); saveDev_(d);
   return {ok: true, v: VERSION};
+}
+/** משיכת התראות בלי מפתח הסנכרון: רק nt של המכשיר, ורק את התור שלו. */
+function pull_(req) {
+  var d = findDev_(String(req.dev || '').replace(/[^a-z0-9]/gi, '').slice(0, 20));
+  if (!d || !/^[a-z0-9]{32}$/.test(d.nt || '') || String(req.nt || '') !== d.nt) return {ok: false, err: 'tok'};
+  var items = d.queue || []; d.queue = []; saveDev_(d);
+  return {ok: true, v: VERSION, items: items};
 }
 function notifs_(req) {
   var d = findDev_(String(req.dev || ''));

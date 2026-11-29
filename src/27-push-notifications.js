@@ -2,7 +2,8 @@
 const b64u=buf=>bufToB64(buf instanceof ArrayBuffer?buf:buf.buffer.slice(buf.byteOffset,buf.byteOffset+buf.byteLength)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const b64uStr=s=>b64u(new TextEncoder().encode(s));
 const fromB64u=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return new Uint8Array(b64ToBuf(s))};
-async function saveSyncInfo(){try{if(SY.on)await IDB.put('sync',{url:SY.url,dev:ui.dev});else await IDB.del('sync')}catch{}}
+/* ה־service worker מושך תוכן התראה עם nt של המכשיר בלבד. מפתח הסנכרון לא נשמר כאן. */
+async function saveSyncInfo(nt){try{if(!SY.on){await IDB.del('sync');return}let o=null;try{o=await IDB.get('sync')}catch{}const keep=o&&o.url===SY.url&&o.dev===ui.dev?o.nt:'';const v=nt||keep||'';await IDB.put('sync',v?{url:SY.url,dev:ui.dev,nt:v}:{url:SY.url,dev:ui.dev})}catch{}}
 const PUSH={
   supported(){return 'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window&&!!window.crypto?.subtle},
   ios(){return /iPhone|iPad|iPod/.test(navigator.userAgent)},
@@ -28,7 +29,7 @@ const PUSH={
     const toks=await this.tokens(k.priv,new URL(sub.endpoint).origin);
     const r=await Sync.call({action:'push-reg',dev:ui.dev,name:ui.me,endpoint:sub.endpoint,pub:k.pub,tokens:toks,prefs:ui.push.prefs});
     if(!r||!r.ok)throw new Error(r&&r.err||'server');
-    ui.push.on=true;ui.push.cov=toks[toks.length-1].e;persistNow();await saveSyncInfo();
+    ui.push.on=true;ui.push.cov=toks[toks.length-1].e;persistNow();await saveSyncInfo(typeof r.nt==='string'&&/^[a-z0-9]{24,64}$/.test(r.nt)?r.nt:'');
   },
   async enable(){
     if(this.ios()&&!this.standalone())throw new Error('standalone');
@@ -41,7 +42,7 @@ const PUSH={
     try{const reg=await navigator.serviceWorker.ready,s=await reg.pushManager.getSubscription();if(s)await s.unsubscribe()}catch{}
     try{if(SY.on)await Sync.call({action:'push-unreg',dev:ui.dev})}catch{}
   },
-  async refresh(){if(!ui.push.on||!SY.on||!this.supported()||Notification.permission!=='granted')return;if(ui.push.cov-Date.now()/1000>20*86400)return;try{await this.register()}catch{}}
+  async refresh(){if(!ui.push.on||!SY.on||!this.supported()||Notification.permission!=='granted')return;let s=null;try{s=await IDB.get('sync')}catch{}if(s&&s.nt&&ui.push.cov-Date.now()/1000>20*86400)return;try{await this.register()}catch{}}
 };
 let ING={tok:'',res:null};
 function ingResHtml(){const r=ING.res;if(!r)return '';

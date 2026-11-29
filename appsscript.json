@@ -14,7 +14,7 @@
     "https://fcm.googleapis.com/",
     "https://*.push.services.mozilla.com/",
     "https://*.notify.windows.com/",
-    "https://*.interactivebrokers.com/AccountManagement/",
+    "https://ndcdyn.interactivebrokers.com/AccountManagement/",
     "https://boi.org.il/PublicApi/"
   ],
   "webapp": {

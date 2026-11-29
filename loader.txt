@@ -12,7 +12,7 @@
  */
 var KESEF_SRC = 'https://raw.githubusercontent.com/enoshc/kesef/main/apps-script.gs';
 var KESEF_AUTO = true;
-var KESEF_SHA = 'uG6P3ay+mo+wiRPc1WRlUT46St+la5cUTs2FwR/LJhw=';
+var KESEF_SHA = 'O4Cw6XdbFglvhzdFRNGdIlXPUmxjaONqiIAAiSQveOI=';
 var KESEF_TTL = 3600;
 var KESEF_CHUNK = 4000;
 

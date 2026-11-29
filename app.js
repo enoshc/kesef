@@ -383,12 +383,13 @@ const CONNECT_HELP='לא הצלחתי להתחבר לגיליון. בדוק שב
 
 /* מפתח החיבור לגוגל (OAuth Web client). ציבורי מטבעו, ועובד רק מכתובות שנשמרו אצלו בגוגל. */
 const GCLIENT='446809550402-id5fiql1pdlipru1cqc9fnqjn1nl80n5.apps.googleusercontent.com';
-const GSCOPES=['https://www.googleapis.com/auth/spreadsheets','https://www.googleapis.com/auth/script.projects','https://www.googleapis.com/auth/script.deployments'].join(' ');
+/* drive.file: רק הגיליון שנוצר עכשיו. script.projects ו-script.deployments חובה כדי ליצור ולפרסם את הסקריפט; לגוגל אין הרשאה צרה יותר. */
+const GSCOPES=['https://www.googleapis.com/auth/drive.file','https://www.googleapis.com/auth/script.projects','https://www.googleapis.com/auth/script.deployments'].join(' ');
 const GCONNECT={
   id(){try{return localStorage.getItem('kesef-gclient')||GCLIENT}catch{return GCLIENT}},
   lib(){if(window.google?.accounts?.oauth2)return Promise.resolve();return new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=()=>res();s.onerror=()=>rej(new Error('lib'));document.head.appendChild(s)})},
   touch(){const ua=navigator.userAgent||'';return /iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1)||matchMedia('(display-mode: standalone)').matches||navigator.standalone},
-  redirect(){const back=APP_URL;const u=new URL('https://accounts.google.com/o/oauth2/v2/auth');u.searchParams.set('client_id',this.id());u.searchParams.set('redirect_uri',back);u.searchParams.set('response_type','token');u.searchParams.set('scope',GSCOPES);u.searchParams.set('include_granted_scopes','true');const st=rid(24);try{sessionStorage.setItem('kesef-gstate',st)}catch{}u.searchParams.set('state',st);location.assign(u.href)},
+  redirect(){const back=APP_URL;const u=new URL('https://accounts.google.com/o/oauth2/v2/auth');u.searchParams.set('client_id',this.id());u.searchParams.set('redirect_uri',back);u.searchParams.set('response_type','token');u.searchParams.set('scope',GSCOPES);u.searchParams.set('include_granted_scopes','false');const st=rid(24);try{sessionStorage.setItem('kesef-gstate',st)}catch{}u.searchParams.set('state',st);location.assign(u.href)},
   token(){const id=this.id();if(!id)return Promise.reject(new Error('noclient'));return new Promise((resolve,reject)=>{const tc=google.accounts.oauth2.initTokenClient({client_id:id,scope:GSCOPES,callback:r=>{if(r&&r.access_token)resolve(r.access_token);else reject(new Error(r&&r.error||'auth'))},error_callback:e=>reject(new Error(e&&e.type||'auth'))});tc.requestAccessToken({prompt:'consent'})})},
   async api(tok,url,body,method){let last;for(let i=0;i<3;i++){try{return await this.apiOnce(tok,url,body,method)}catch(e){last=e;if(e.message!=='net'&&e.message!=='scriptnet'&&e.message!=='sheetsnet')throw e;await new Promise(r=>setTimeout(r,500*(i+1)))}}throw last},
   tokOk(t){return typeof t==='string'&&t.length>20&&/^[\x21-\x7E]+$/.test(t)},
@@ -407,7 +408,7 @@ const GCONNECT={
       let pid=sessionStorage.getItem('kesef-gpid');
       if(!pid){const proj=await this.api(tok,'https://script.googleapis.com/v1/projects',{title:'הכסף שלי',parentId:sid});pid=proj.scriptId;sessionStorage.setItem('kesef-gpid',pid)}
       const code=await (await fetch('apps-script.gs',{cache:'no-store'})).text();
-      const manifest={"timeZone":"Asia/Jerusalem","runtimeVersion":"V8","exceptionLogging":"STACKDRIVER","oauthScopes":["https://www.googleapis.com/auth/spreadsheets.currentonly","https://www.googleapis.com/auth/script.container.ui","https://www.googleapis.com/auth/script.scriptapp","https://www.googleapis.com/auth/script.external_request"],"urlFetchWhitelist":["https://raw.githubusercontent.com/enoshc/kesef/","https://*.push.apple.com/","https://fcm.googleapis.com/","https://*.push.services.mozilla.com/","https://*.notify.windows.com/","https://*.interactivebrokers.com/AccountManagement/","https://boi.org.il/PublicApi/"],"webapp":{"executeAs":"USER_DEPLOYING","access":"ANYONE_ANONYMOUS"}};
+      const manifest={"timeZone":"Asia/Jerusalem","runtimeVersion":"V8","exceptionLogging":"STACKDRIVER","oauthScopes":["https://www.googleapis.com/auth/spreadsheets.currentonly","https://www.googleapis.com/auth/script.container.ui","https://www.googleapis.com/auth/script.scriptapp","https://www.googleapis.com/auth/script.external_request"],"urlFetchWhitelist":["https://raw.githubusercontent.com/enoshc/kesef/","https://*.push.apple.com/","https://fcm.googleapis.com/","https://*.push.services.mozilla.com/","https://*.notify.windows.com/","https://ndcdyn.interactivebrokers.com/AccountManagement/","https://boi.org.il/PublicApi/"],"webapp":{"executeAs":"USER_DEPLOYING","access":"ANYONE_ANONYMOUS"}};
       await this.api(tok,'https://script.googleapis.com/v1/projects/'+pid+'/content',{files:[{name:'appsscript',type:'JSON',source:JSON.stringify(manifest)},{name:'Code',type:'SERVER_JS',source:code}]},'PUT');
       const ver=await this.api(tok,'https://script.googleapis.com/v1/projects/'+pid+'/versions',{description:'kesef'});
       const dep=await this.api(tok,'https://script.googleapis.com/v1/projects/'+pid+'/deployments',{versionNumber:ver.versionNumber,manifestFileName:'appsscript',description:'הכסף שלי'});
@@ -1685,7 +1686,8 @@ $('#repBody').addEventListener('click',e=>{const q=e.target.closest('[data-rep]'
 const b64u=buf=>bufToB64(buf instanceof ArrayBuffer?buf:buf.buffer.slice(buf.byteOffset,buf.byteOffset+buf.byteLength)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const b64uStr=s=>b64u(new TextEncoder().encode(s));
 const fromB64u=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return new Uint8Array(b64ToBuf(s))};
-async function saveSyncInfo(){try{if(SY.on)await IDB.put('sync',{url:SY.url,dev:ui.dev});else await IDB.del('sync')}catch{}}
+/* ה־service worker מושך תוכן התראה עם nt של המכשיר בלבד. מפתח הסנכרון לא נשמר כאן. */
+async function saveSyncInfo(nt){try{if(!SY.on){await IDB.del('sync');return}let o=null;try{o=await IDB.get('sync')}catch{}const keep=o&&o.url===SY.url&&o.dev===ui.dev?o.nt:'';const v=nt||keep||'';await IDB.put('sync',v?{url:SY.url,dev:ui.dev,nt:v}:{url:SY.url,dev:ui.dev})}catch{}}
 const PUSH={
   supported(){return 'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window&&!!window.crypto?.subtle},
   ios(){return /iPhone|iPad|iPod/.test(navigator.userAgent)},
@@ -1711,7 +1713,7 @@ const PUSH={
     const toks=await this.tokens(k.priv,new URL(sub.endpoint).origin);
     const r=await Sync.call({action:'push-reg',dev:ui.dev,name:ui.me,endpoint:sub.endpoint,pub:k.pub,tokens:toks,prefs:ui.push.prefs});
     if(!r||!r.ok)throw new Error(r&&r.err||'server');
-    ui.push.on=true;ui.push.cov=toks[toks.length-1].e;persistNow();await saveSyncInfo();
+    ui.push.on=true;ui.push.cov=toks[toks.length-1].e;persistNow();await saveSyncInfo(typeof r.nt==='string'&&/^[a-z0-9]{24,64}$/.test(r.nt)?r.nt:'');
   },
   async enable(){
     if(this.ios()&&!this.standalone())throw new Error('standalone');
@@ -1724,7 +1726,7 @@ const PUSH={
     try{const reg=await navigator.serviceWorker.ready,s=await reg.pushManager.getSubscription();if(s)await s.unsubscribe()}catch{}
     try{if(SY.on)await Sync.call({action:'push-unreg',dev:ui.dev})}catch{}
   },
-  async refresh(){if(!ui.push.on||!SY.on||!this.supported()||Notification.permission!=='granted')return;if(ui.push.cov-Date.now()/1000>20*86400)return;try{await this.register()}catch{}}
+  async refresh(){if(!ui.push.on||!SY.on||!this.supported()||Notification.permission!=='granted')return;let s=null;try{s=await IDB.get('sync')}catch{}if(s&&s.nt&&ui.push.cov-Date.now()/1000>20*86400)return;try{await this.register()}catch{}}
 };
 let ING={tok:'',res:null};
 function ingResHtml(){const r=ING.res;if(!r)return '';
