@@ -2009,7 +2009,7 @@ ${r.cand.length?`<h3 class="h3">תנועות של בדיוק ${esc(fmt(Math.abs(
   renderBank();hydrate($('#balRes'))};
 ACT['bal-anchor']=b=>{const v=+b.dataset.v;change(()=>{S.ex.bal={d:todayStr,v}},{cfg:true,undo:false});ui.balRes='';toast(`נקודת ההתחלה עודכנה ל־${fmt(v)} היום`);renderBank()};
 ACT['port-peek']=()=>{ui.portShow=!ui.portShow;render()};
-function renderSetBank(){const ex=S.ex;$('#setBank').innerHTML=`<div class="gset"><label>יום החיוב בחודש<select class="field" id="exBill">${Array.from({length:28},(_,i)=>i+1).map(d=>`<option value="${d}"${d===ex.bill?' selected':''}>${d}</option>`).join('')}</select></label>
+function renderSetBank(){const ex=S.ex||(S.ex=normEx());$('#setBank').innerHTML=`<div class="gset"><label>יום החיוב בחודש<select class="field" id="exBill">${Array.from({length:28},(_,i)=>i+1).map(d=>`<option value="${d}"${d===ex.bill?' selected':''}>${d}</option>`).join('')}</select></label>
 <label>עסקאות עד יום<select class="field" id="exCut">${Array.from({length:28},(_,i)=>i+1).map(d=>`<option value="${d}"${d===ex.cut?' selected':''}>${d}</option>`).join('')}</select></label>
 <label>להתריע כשהיתרה תרד מתחת ל־<input class="field" id="exMin" type="number" inputmode="numeric" step="100" value="${ex.minBal}"></label></div>
 <p class="hint" style="margin:0">עסקה עד היום שבחרת נכנסת לחיוב של אותו חודש, ואחריו לחיוב של החודש הבא. ב־max זה בדרך כלל עד ה־7 לחודש. כשיש תאריך חיוב מהקובץ, הוא קובע.</p>`}
@@ -2206,13 +2206,14 @@ $('#rulesCard').addEventListener('click',e=>{const d=e.target.closest('[data-rde
 
 /* ---------- settings screen ---------- */
 function cardBody(html){const d=document.createElement('div');d.innerHTML=html;const c=d.firstElementChild;if(!c)return '';c.querySelector('h2')?.remove();return c.innerHTML}
+function wakeDetails(el){const d=el&&el.closest&&el.closest('details');if(!d||!d.open||d.dataset.waking)return;d.dataset.waking='1';d.open=false;d.open=true;delete d.dataset.waking}
 const NOSYNC='<p class="hint" style="margin:0">עובד אחרי שמחברים גיליון ב<a href="#sync">סנכרון משותף</a>.</p>';
 function renderSetDyn(){const keep={},ae=document.activeElement,aid=ae?.id;['wEm','wOn','wFreq','wDay','ingTest'].forEach(id=>{const el=$('#'+id);if(el)keep[id]=el.type==='checkbox'?el.checked:el.value});
   const F={push:pushCard,auto:autoCard,siri:siriCard,widget:widgetCard};
-  $$('[data-sdyn]').forEach(el=>{el.innerHTML=!SY.on?NOSYNC:SY.ro?'<p class="hint" style="margin:0">לא זמין בחשבון לצפייה בלבד.</p>':cardBody(F[el.dataset.sdyn]())});
+  $$('[data-sdyn]').forEach(el=>{try{el.innerHTML=!SY.on?NOSYNC:SY.ro?'<p class="hint" style="margin:0">לא זמין בחשבון לצפייה בלבד.</p>':cardBody(F[el.dataset.sdyn]());wakeDetails(el)}catch(e){el.innerHTML='<p class="hint bad">לא הצלחתי לפתוח את החלק הזה. רעננו את הדף.</p>'}});
   Object.keys(keep).forEach(id=>{const el=$('#'+id);if(el){if(el.type==='checkbox')el.checked=keep[id];else el.value=keep[id]}});if(aid)$('#'+aid)?.focus({preventScroll:true})}
-function renderSettings(){$('#pName').value=S.profile.name;$('#pMe').value=ui.me;renderBudget();renderSetBank();renderSetIb();renderLockCard();renderSetDyn()}
-
+function renderSettings(){try{$('#pName').value=S.profile.name;$('#pMe').value=ui.me}catch(e){}try{renderBudget()}catch(e){}try{renderSetBank()}catch(e){}try{renderSetIb()}catch(e){}try{renderLockCard()}catch(e){}try{renderSetDyn()}catch(e){}}
+document.addEventListener('toggle',e=>{const d=e.target;if(!d.matches||!d.matches('details.ssec')||!d.open||d.dataset.waking)return;const body=d.querySelector(':scope > :not(summary)');if(!body)return;const empty=!body.textContent.trim();if(empty){if(body.id==='lockCard')renderLockCard();else if(body.dataset.sdyn)renderSetDyn();else if(body.id==='setIb')renderSetIb();else if(body.id==='setBank')renderSetBank()}if(empty||body.dataset.sdyn||body.id==='lockCard')wakeDetails(body)},true);
 /* ---------- app lock: Face ID / Touch ID + code, per device ---------- */
 const LOCK={k:'kesef-lock',c:null,locked:false,hid:0,
   load(){try{this.c=JSON.parse(localStorage.getItem(this.k)||'null')}catch{this.c=null}if(this.c&&!this.c.g){if(!(+this.c.d))this.c.d=5;this.c.g=1;this.save()}},
@@ -2244,13 +2245,17 @@ $('#lockF').addEventListener('submit',async e=>{e.preventDefault();const v=$('#l
 $('#lock').addEventListener('click',e=>{if(!$('#lock').classList.contains('is-face')||e.target.closest('a,button,input,form'))return;LOCK.tryBio()});
 $('#lockForgot').addEventListener('click',async()=>{if(!(await ask('לאפס את המכשיר?',`הנעילה תבוטל וכל הנתונים יימחקו מהמכשיר הזה.${SY.on?' בגיליון המשותף לא יימחק כלום, ואפשר להצטרף שוב עם קוד הצטרפות.':' בלי גיבוי הם לא יחזרו.'}`,'מחק ואפס',true)))return;try{localStorage.clear();sessionStorage.clear()}catch{}try{indexedDB.deleteDatabase('kesef')}catch{}location.reload()});
 document.addEventListener('visibilitychange',()=>{if(!LOCK.on())return;if(document.visibilityState!=='visible'){LOCK.hid=Date.now();if(!(+LOCK.c.d))LOCK.show()}else if(!LOCK.locked&&Date.now()-LOCK.hid>(+LOCK.c.d||0)*60000)LOCK.show()});
-async function renderLockCard(){const el=$('#lockCard');if(!el)return;const bio=await LOCK.bioOk(),on=LOCK.on(),d=LOCK.c?+(LOCK.c.d||0):5,nm=LOCK.name();
+function renderLockCard(){const el=$('#lockCard');if(!el)return;const paint=bio=>{const on=LOCK.on(),d=LOCK.c?+(LOCK.c.d||0):5,nm=LOCK.name();
   const delay=`<label class="lbl" for="lkD" style="display:block;margin-top:10px">לנעול</label><select class="field" id="lkD">${[[0,'מיד כשיוצאים מהאפליקציה'],[1,'אחרי דקה'],[5,'אחרי 5 דקות'],[15,'אחרי רבע שעה'],[60,'אחרי שעה'],[240,'אחרי 4 שעות']].map(([v,l])=>`<option value="${v}"${v===d?' selected':''}>${l}</option>`).join('')}</select>`;
   el.innerHTML=`<p class="hint">מי שמחזיק את הטלפון לא יראה את הנתונים בלי ${bio?nm+' או ':''}קוד. ההגדרה רק למכשיר הזה. כשהנעילה פעילה, הנתונים במכשיר מוצפנים עם הקוד ולא נשמרים בגלוי.</p>
 ${on?`<p class="okt" style="margin:0">הנעילה פעילה${LOCK.c.cred?', עם '+nm:''}</p>${delay}<div class="btnrow"><button class="btn sm" data-act="lk-now">נעל עכשיו</button><button class="btn danger sm" data-act="lk-off">כבה נעילה</button></div>`
 :`<div class="row2"><label>קוד (6 עד 8 ספרות)<input class="field" id="lkP1" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"></label><label>שוב, לאימות<input class="field" id="lkP2" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"></label></div>
 ${bio?`<label class="chk"><input type="checkbox" id="lkBio" checked>לפתוח גם עם ${nm}</label>`:'<p class="hint" style="margin:8px 0 0">במכשיר או בדפדפן הזה אין זיהוי ביומטרי לאתרים, אז הנעילה תהיה עם קוד.</p>'}${delay}
-<p class="err" id="lkErr"></p><div class="btnrow"><button class="btn solid sm" data-act="lk-on">הפעל נעילה</button></div>`}`}
+<p class="err" id="lkErr"></p><div class="btnrow"><button class="btn solid sm" data-act="lk-on">הפעל נעילה</button></div>`}`;
+  if(typeof wakeDetails==='function')wakeDetails(el)};
+  paint(!!LOCK._bio);
+  if(!LOCK._bioAsked){LOCK._bioAsked=true;LOCK.bioOk().then(v=>{LOCK._bio=!!v;if($('#lockCard'))paint(!!v)}).catch(()=>{})}
+}
 Object.assign(ACT,{
   'lk-on':async b=>{const p1=$('#lkP1').value.trim(),p2=$('#lkP2').value.trim(),er=$('#lkErr');er.textContent='';
     if(!/^\d{6,8}$/.test(p1)){er.textContent='הקוד צריך להיות 6 עד 8 ספרות.';return}if(p1!==p2){er.textContent='הקודים לא זהים.';return}

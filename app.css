@@ -561,7 +561,10 @@ body.ro .sdot{position:relative}
 .ssec>summary>span::after{content:"";grid-column:2;grid-row:1 / span 2;width:9px;height:9px;border-inline-start:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(-45deg)}
 .ssec[open]>summary>span::after{transform:rotate(135deg)}
 .ssec[open]>summary>span{border-bottom:1px solid var(--line)}
-.ssec:not([open])>:not(summary){display:none}
+/* Closed cards stay closed natively. display:none on the body makes iOS open an empty band. */
+.ssec::details-content{display:block;overflow:visible}
+.ssec:not([open])::details-content{display:none}
+.ssec[open]>:not(summary){display:block}
 .ssb{padding:14px clamp(14px,2.5vw,22px) 18px}
 
 /* ---------- v16: clearer money UI ---------- */
