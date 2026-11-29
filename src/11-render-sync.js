@@ -19,7 +19,7 @@ ${syncStatusHtml()}
 <p class="hint">כל שינוי שאתה עושה נשלח לגיליון, והאפליקציה בודקת עדכונים מהמכשירים האחרים כל 20 שניות. אפשר גם לערוך ישירות בגיליון, והשינויים יגיעו לאפליקציה.</p>
 <div class="btnrow"><button class="btn solid" data-act="sync-now">סנכרן עכשיו</button>${SY.sheet&&/^https:\/\//.test(SY.sheet)?`<a class="btn" href="${esc(SY.sheet)}" target="_blank" rel="noopener"><svg class="ic"><use href="#i-sheet"/></svg>פתח את הגיליון</a>`:''}</div></div>
 ${updCard()}
-${SY.ro?`<div class="card"><h2>צפייה בלבד</h2><p class="hint" style="margin:0">המכשיר הזה מחובר עם קוד לצפייה. רואים את כל התנועות, הדוחות והתקציב, אבל אי אפשר להוסיף או לשנות. כדי לערוך, בקש מבעל החשבון קוד הצטרפות מלא.</p></div>`:`<div class="card"><p class="hint" style="margin:0">התראות וסיכומים, חיובים שנכנסים לבד, סירי והוידג׳ט נמצאים ב<a href="#settings">הגדרות</a>.</p></div>
+${SY.ro?`<div class="card"><h2>צפייה בלבד</h2><p class="hint" style="margin:0">המכשיר הזה מחובר עם קוד לצפייה. רואים את כל התנועות, הדוחות והתקציב, אבל אי אפשר להוסיף או לשנות.<br>כדי לערוך, בקש מבעל החשבון קוד הצטרפות מלא (לא לצפייה).</p></div>`:`<div class="card"><p class="hint" style="margin:0">התראות וסיכומים, חיובים שנכנסים לבד, סירי והוידג׳ט נמצאים ב<a href="#settings">הגדרות</a>.</p></div>
 ${partnerCard()}`}
 <div class="card"><h2>ניתוק</h2><p class="hint">המכשיר יפסיק לסנכרן. הגיליון והמכשירים האחרים ממשיכים כרגיל. אם חיברת את החשבון בשביל מישהו אחר, בחר "נתק ומחק", ולא יישאר אצלך כלום מהנתונים שלהם.</p><div class="btnrow"><button class="btn sm" data-act="disconnect">נתק והשאר את הנתונים</button><button class="btn danger sm" data-act="disconnect-wipe">נתק ומחק מהמכשיר</button></div></div>`;
     return;
