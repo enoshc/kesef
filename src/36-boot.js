@@ -1,7 +1,7 @@
 /* ---------- boot ---------- */
 try{const bag=(location.hash.length>1?location.hash.slice(1):'')+(location.search.length>1?'&'+location.search.slice(1):'');if(/access_token=|error=/.test(bag)){const raw={};bag.split('&').forEach(p=>{const i=p.indexOf('=');if(i<1)return;raw[decodeURIComponent(p.slice(0,i))]=decodeURIComponent(p.slice(i+1).replace(/\+/g,'%2B'))});/* מקבלים טוקן רק אם הוא חזר מהבקשה שהמכשיר הזה שלח (state), כדי שקישור זדוני לא יחבר את המכשיר לחשבון גוגל של מישהו אחר */let st0=null;try{st0=sessionStorage.getItem('kesef-gstate');sessionStorage.removeItem('kesef-gstate')}catch{}const stOk=!!st0&&raw.state===st0;if(raw.access_token&&stOk){const t=String(raw.access_token).trim();if(t.length>20)sessionStorage.setItem('kesef-gtok',t)};if(raw.access_token&&!stOk)sessionStorage.setItem('kesef-gerr','state');if(raw.error)sessionStorage.setItem('kesef-gerr',raw.error);history.replaceState(null,'',location.pathname+'#sync')}}catch{}
 load();
-function bootApp(){if(bootApp.ran)return;bootApp.ran=true;document.body.classList.toggle('ro',!!(SY.on&&SY.ro));runRec(true);route();loadAvatar();resetIdle();if(SY.on){saveSyncInfo();setTimeout(()=>PUSH.refresh(),4000);setSync('ok');Sync.run(true)}}
+function bootApp(){try{initTheme()}catch{}if(bootApp.ran)return;bootApp.ran=true;document.body.classList.toggle('ro',!!(SY.on&&SY.ro));runRec(true);route();loadAvatar();resetIdle();if(SY.on){saveSyncInfo();setTimeout(()=>PUSH.refresh(),4000);setSync('ok');Sync.run(true)}}
 takeJoinHash();takeGsHash();if(window.__kesefSealed)LOCK.show();else{if(LOCK.on())LOCK.show();bootApp()}
 setInterval(()=>{if(SY.on&&document.visibilityState==='visible')Sync.run()},20000);
 setInterval(()=>{if(SY.on)chrome()},30000);
