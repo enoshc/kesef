@@ -1,5 +1,5 @@
-const C='kesef-v83';
-const A=['./','./index.html','./app.css?v=83','./app.js?v=83','./compat.js?v=83','./early.js?v=83','./manifest.webmanifest','./icon-192-2.png','./icon-512-2.png','./apple-touch-icon-2.png'];
+const C='kesef-v84';
+const A=['./','./index.html','./app.css?v=84','./app.js?v=84','./compat.js?v=84','./early.js?v=84','./manifest.webmanifest','./icon-192-2.png','./icon-512-2.png','./apple-touch-icon-2.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(A)));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{
