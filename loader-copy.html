@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>קוד הטעינה החדש — הכסף שלי</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; background: #111; color: #eee; max-width: 800px; margin: 1rem auto; padding: 1rem; }
+  h1 { color: #00a862; }
+  textarea { width: 100%; height: 60vh; background: #1a1a1a; color: #0f0; border: 1px solid #444; border-radius: 8px; padding: 1rem; font-family: monospace; font-size: 12px; }
+  button { background: #00a862; color: #000; border: 0; padding: 0.8rem 1.5rem; border-radius: 8px; font-size: 1.1rem; margin: 0.5rem 0; }
+  .note { background: #1a1a1a; padding: 1rem; border-radius: 8px; margin: 1rem 0; }
+</style>
+</head>
+<body>
+<h1>קוד הטעינה החדש (עם חתימה)</h1>
+<div class="note">
+  <p><strong>פעם אחת אחרונה:</strong> הדביקו את הקוד הזה ב־Extensions → Apps Script של הגיליון (במקום הקוד הישן), שמרו, ופרסמו מחדש כ־Web app.</p>
+  <p>אחר כך העדכונים מגיעים לבד, ורק גרסאות חתומות במפתח שלך מתקבלות.</p>
+  <p>המפתח הפרטי נשאר אצלך בלבד.</p>
+</div>
+<button id="copy">העתק את כל הקוד</button>
+<p id="status"></p>
+<textarea id="code" readonly></textarea>
+<script>
+fetch('https://raw.githubusercontent.com/enoshc/kesef/main/loader.gs?t=' + Date.now())
+  .then(r => r.text())
+  .then(t => { document.getElementById('code').value = t; });
+
+document.getElementById('copy').onclick = () => {
+  const ta = document.getElementById('code');
+  ta.select();
+  document.execCommand('copy');
+  document.getElementById('status').textContent = 'הועתק! עכשיו הדביקו בגיליון.';
+};
+</script>
+</body>
+</html>
